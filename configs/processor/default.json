@@ -28,7 +28,15 @@
     "cornerAngleTolDeg": 15.0,
     "cornerMinLines": 3,
     "sideOffsetM": 3.0,
-    "removeByGround": false
+    "removeByGround": true
+  },
+  "objects": {
+    "surfaceAngleDeg": 10.0,
+    "maxLinkM": 2.0,
+    "bridgeCells": 1,
+    "mergeGapM": 0.3,
+    "mergeAngleDeg": 1.0,
+    "minCells": 3
   },
   "messages": {
     "minBrake": 1.0

@@ -12,6 +12,7 @@ from server.communication import protocol as P
 from server.geometry.calibration import Calibration
 from server.perception.building import BuildingConfig, BuildingFinder
 from server.perception.ground import GroundConfig, GroundRemover
+from server.perception.objects import ObjectClusterer, ObjectConfig
 from server.perception.range_image import RangeImage, RangeImageBuilder
 from server.recording.run_log import RunLog
 
@@ -34,6 +35,7 @@ class ProcessorConfig:
     name: str
     ground: GroundConfig
     building: BuildingConfig
+    objects: ObjectConfig
     messages: MessageConfig
     debug: DebugConfig
 
@@ -59,7 +61,7 @@ def load_config(name: str) -> ProcessorConfig:
     d = json.loads(path.read_text(encoding="utf-8"))
     if d.get("schema") != 1 or d.get("name") != name:
         raise ValueError(f"{path}: schema must be 1 and name must be '{name}'")
-    return ProcessorConfig(name, _build(GroundConfig, d["ground"], "ground"), _build(BuildingConfig, d["building"], "building"), _build(MessageConfig, d["messages"], "messages"),
+    return ProcessorConfig(name, _build(GroundConfig, d["ground"], "ground"), _build(BuildingConfig, d["building"], "building"), _build(ObjectConfig, d["objects"], "objects"), _build(MessageConfig, d["messages"], "messages"),
                            _build(DebugConfig, d["debug"], "debug"))
 
 
@@ -70,6 +72,8 @@ class Frame:
     bundle: P.Bundle
     image: RangeImage | None = None            # range image stage
     ground: np.ndarray | None = None           # ground stage: label per cell (NONE, GROUND, OTHER), the building stage changes some OTHER to BUILDING
+    objects: np.ndarray | None = None          # object stage: id of the object of every cell (-1 = none)
+    clusters: np.ndarray | None = None         # object stage: one row per object, columns as in objects.SUMMARY_COLUMNS
     risks: dict[int, float] = field(default_factory=dict)    # object id -> stop position (odometer reading) seen in this frame
     removed: set[int] = field(default_factory=set)           # object ids whose message the processor drops now
     message: P.StopMessage | None = None       # message stage: the one message sent to the car
@@ -147,6 +151,32 @@ class BuildingStage:
             np.savez_compressed(run_dir / "building_surfaces.npz", t=np.array(self.kept_t),
                                 link_counts=np.array([len(k) for k in self.kept_links]), links=np.concatenate(self.kept_links),
                                 surface_counts=np.array([len(k) for k in self.kept_surfaces]), surfaces=np.concatenate(self.kept_surfaces))
+
+
+class ObjectStage:
+    name = "objects"
+
+    def __init__(self, calibration: Calibration, config: ProcessorConfig):
+        self.clusterer = ObjectClusterer(RangeImageBuilder(calibration.lidar).geometry, config.objects)
+        self.debug = config.debug
+        self.n = 0
+        self.kept_t, self.kept_ids, self.kept_summary = [], [], []        # for the report, the same scans as the ground stage keeps
+
+    def process(self, frame: Frame) -> None:
+        if frame.ground is None:
+            return
+        frame.objects = self.clusterer.cluster(frame.image, frame.ground)
+        frame.clusters = self.clusterer.summary
+        if self.n % self.debug.keep_every == 0 and len(self.kept_t) < self.debug.keep_max:
+            self.kept_t.append(frame.header.t)
+            self.kept_ids.append(frame.objects.astype(np.int16))
+            self.kept_summary.append(frame.clusters)
+        self.n += 1
+
+    def save(self, run_dir: Path) -> None:
+        if self.kept_t:
+            np.savez_compressed(run_dir / "object_frames.npz", t=np.array(self.kept_t), ids=np.stack(self.kept_ids),
+                                summary_counts=np.array([len(k) for k in self.kept_summary]), summaries=np.concatenate(self.kept_summary))
 
 
 class MessageBook:

@@ -5,7 +5,7 @@ import time
 from server.communication import protocol as P
 from server.communication.transport import Link, LinkTimeout
 from server.geometry.calibration import Calibration
-from server.processing import Frame, BuildingStage, GroundStage, MessageStage, Pipeline, RangeImageStage, load_config
+from server.processing import Frame, BuildingStage, GroundStage, MessageStage, ObjectStage, Pipeline, RangeImageStage, load_config
 from server.recording.run_log import RunLog
 from server.runtime.pinning import parse_cpu_list, pin_process
 
@@ -103,7 +103,7 @@ def run_once(args, config) -> str:
         print(f"handshake done, calibration id {link.calibration_id}, logging to {run_log.dir}")
         calibration = Calibration.from_dict(link.calibration)
         stages = [RangeImageStage(calibration), GroundStage(calibration, link.calibration, config),
-                  BuildingStage(calibration, config)]
+                  BuildingStage(calibration, config), ObjectStage(calibration, config)]
         if args.script == "drive":
             stages.append(DriveScript())
         if args.load_ms > 0:
