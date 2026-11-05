@@ -70,7 +70,14 @@ def bearing_of(xy, origin=(0.0, 0.0)) -> float:
     return math.atan2(d[1], d[0])
 
 
-# ---- the conversion at the simulator boundary (reference and test vectors) ------------------------------------------
+def level_frame(points: np.ndarray, pitch: float):
+    """Vehicle frame points -> (forward distance along the level plane, y, height above the plane through the vehicle origin)."""
+    s, c = np.sin(pitch), np.cos(pitch)
+    x, y, z = points[..., 0], points[..., 1], points[..., 2]
+    return c * x - s * z, y, s * x + c * z
+
+
+# the conversion at the simulator boundary (reference and test vectors)
 def unity_to_processor(position_unity, euler_deg_unity) -> Pose:
     """A Unity pose to the processor convention, before it is made relative to the start pose.
 

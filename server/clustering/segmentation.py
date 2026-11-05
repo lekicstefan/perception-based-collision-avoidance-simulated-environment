@@ -7,7 +7,8 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
-from server.perception.range_image import LidarGeometry, RangeImage
+from server.input.lidar_geometry import LidarGeometry
+from server.input.range_image import RangeImage
 
 
 @dataclass(frozen=True)
@@ -32,8 +33,8 @@ class SegmentationConfig:
 @dataclass(frozen=True, eq=False)
 class Cluster:
     label: int
-    rows: np.ndarray                 # row indices of the cells
-    cols: np.ndarray                 # column indices of the cells
+    rows: np.ndarray
+    cols: np.ndarray
     range_m: float                   # median range of the cells
 
     @property
@@ -81,7 +82,6 @@ class Segmenter:
         rs = geometry.alpha_v.mean(axis=1)                                 # rad between a beam and the one below it
         self.row_step = np.append(rs, rs[-1]) if len(rs) else np.array([self.az_step])
 
-    # ------------------------------------------------------------------
     def segment(self, img: RangeImage, candidates: np.ndarray) -> Segmentation:
         cfg = self.config
         rng = np.where(candidates, img.range_m, np.nan)
@@ -134,7 +134,6 @@ class Segmenter:
                     if not (ra.max() >= rb.min() - 2 and ra.min() <= rb.min() + 1):
                         continue
                 elif not (rb.min() - 2 <= ra.max() < rb.min()):                               # small: entirely just above it
-                    continue
                     continue
                 if (ca < cb.min() - 1).any() or (ca > cb.max() + 1).any():                  # inside its columns
                     continue

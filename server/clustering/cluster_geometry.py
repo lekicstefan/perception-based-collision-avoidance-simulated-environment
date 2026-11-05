@@ -5,10 +5,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from server.geometry.frames import vehicle_to_world
-from server.perception.ground import level_frame
-from server.perception.range_image import LidarGeometry, RangeImage
-from server.perception.segmentation import Cluster, Segmentation
+from server.clustering.segmentation import Cluster, Segmentation
+from server.geometry.frames import level_frame, vehicle_to_world
+from server.input.lidar_geometry import LidarGeometry
+from server.input.range_image import RangeImage
 
 
 @dataclass(frozen=True, eq=False)

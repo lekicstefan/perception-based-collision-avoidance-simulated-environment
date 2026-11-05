@@ -21,8 +21,9 @@
   },
   "building": {
     "lineTolM": 0.3,
-    "lineMinPoints": 3,
+    "lineMinPoints": 2,
     "linkGapM": 1.0,
+    "bridgeGapM": 5.0,
     "flatTolM": 0.3,
     "minAreaM2": 20.0,
     "cornerAngleTolDeg": 15.0,

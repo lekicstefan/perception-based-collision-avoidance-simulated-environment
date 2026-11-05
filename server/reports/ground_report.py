@@ -7,9 +7,9 @@ import numpy as np
 
 from server.communication import protocol as P
 from server.geometry.calibration import Calibration
-from server.perception.building import BUILDING
-from server.perception.ground import GROUND, NONE, OTHER, REASON_NAMES
-from server.perception.range_image import LidarGeometry
+from server.input.lidar_geometry import LidarGeometry
+from server.preprocessing.ground.reasons import REASON_NAMES
+from server.preprocessing.labels import BUILDING, GROUND, NONE, OTHER
 
 COLOURS = {NONE: "#bbbbbb", GROUND: "#2e9e4f", OTHER: "#d62728", BUILDING: "#1f5fd6"}
 
@@ -26,6 +26,7 @@ def main() -> None:
     args = ap.parse_args()
     run = Path(args.run) / "python"
     stages, frames, building = run / "stages.csv", run / "ground_frames.npz", run / "building_surfaces.npz"
+    objects_file = run / "object_frames.npz"
     if not stages.exists() or not frames.exists():
         sys.exit(f"no {stages} or {frames}: run the processor first")
 
@@ -92,7 +93,7 @@ def main() -> None:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        from matplotlib.colors import ListedColormap
+        from matplotlib.colors import ListedColormap, to_rgb
     except ImportError:
         return
     calibration = Calibration.from_json(str(z["calibration"]))
@@ -106,12 +107,18 @@ def main() -> None:
         b = np.load(building)
         surface_times, link_array, surface_array = b["t"], b["links"], b["surfaces"]
         link_offsets, surface_offsets = np.concatenate([[0], np.cumsum(b["link_counts"])]), np.concatenate([[0], np.cumsum(b["surface_counts"])])
+    object_times = None
+    if objects_file.exists():
+        o = np.load(objects_file)
+        object_times, object_ids, object_summaries = o["t"], o["ids"], o["summaries"]
+        object_offsets = np.concatenate([[0], np.cumsum(o["summary_counts"])])
     print(f"\n{len(chosen)} pictures:")
     for k in chosen:
         hit = hit_all[k]
-        fig = plt.figure(figsize=(11, 17))
-        grid = fig.add_gridspec(4, 2, height_ratios=[0.9, 0.7, 1.5, 0.8])
-        ax = [fig.add_subplot(grid[0, :]), fig.add_subplot(grid[1, :]), fig.add_subplot(grid[2, 0]), fig.add_subplot(grid[2, 1]), fig.add_subplot(grid[3, :])]
+        fig = plt.figure(figsize=(11, 22))
+        grid = fig.add_gridspec(5, 2, height_ratios=[0.9, 0.7, 1.5, 1.5, 0.8])
+        ax = [fig.add_subplot(grid[0, :]), fig.add_subplot(grid[1, :]), fig.add_subplot(grid[2, 0]), fig.add_subplot(grid[2, 1]), fig.add_subplot(grid[4, :])]
+        ax_objects, ax_object_cells = fig.add_subplot(grid[3, 0]), fig.add_subplot(grid[3, 1])
         data = cam_data[offsets[k]:offsets[k + 1]]
         if len(data):
             rgb = P.camera_to_rgb(P.CameraPayload(cam_w, cam_h, P.CameraFormat(cam_fmt), memoryview(data)))
@@ -148,6 +155,35 @@ def main() -> None:
             print(f"  t = {times[k]:.2f} s, largest surfaces (m2, * = building, x = removed by the ground check): " + ", ".join(f"{a:.0f}{' *x'[int(st)]}".rstrip() for _, _, a, st in biggest))
         ax[4].set_xlim(0, 60)
         ax[4].set_ylim(-1, 4)
+        ax_objects.set_title("objects from above: one colour per object, numbers are object ids")
+        ax_object_cells.set_title("lidar cells: one colour per object, dark grey = other but not in an object, green ground, blue building")
+        ax_objects.set_xlim(25, -25)
+        ax_objects.set_ylim(0, 60)
+        ax_objects.set_aspect("equal")
+        ax_objects.grid(alpha=0.3)
+        if object_times is not None:
+            s = int(np.argmin(np.abs(object_times - times[k])))
+            ids = object_ids[s].astype(int)
+            summary = object_summaries[object_offsets[s]:object_offsets[s + 1]]
+            palette = plt.get_cmap("tab20")
+            picture = np.tile(np.array(to_rgb(COLOURS[NONE])), (nrows, ncols, 1))
+            for kk in (GROUND, BUILDING):
+                picture[labels[k] == kk] = to_rgb(COLOURS[kk])
+            picture[(labels[k] == OTHER) & hit] = to_rgb("#444444")
+            picture[ids >= 0] = palette((ids[ids >= 0] % 20))[:, :3]
+            ax_object_cells.imshow(picture, aspect="auto", interpolation="nearest")
+            for kk in (GROUND, BUILDING):
+                m = hit & (labels[k] == kk)
+                ax_objects.scatter(lat[k][m], fwd[k][m], s=2, color=COLOURS[kk], alpha=0.4)
+            noise = hit & (labels[k] == OTHER) & (ids < 0)
+            ax_objects.scatter(lat[k][noise], fwd[k][noise], s=3, color="#444444")
+            inside = ids >= 0
+            ax_objects.scatter(lat[k][inside], fwd[k][inside], s=5, c=palette(ids[inside] % 20))
+            for oid, cells, cx, cy, cz, x0, y0, z0, x1, y1, z1, nearest in summary:
+                ax_objects.text(cy, cx, f"{int(oid)}", fontsize=8)
+            nearest_first = sorted(summary.tolist(), key=lambda row: row[11])[:6]
+            print(f"  t = {times[k]:.2f} s, {len(summary)} objects, the nearest (id: cells, size x*y*z m, nearest point m): " + "; ".join(
+                f"{int(row[0])}: {int(row[1])}, {row[8] - row[5]:.1f}*{row[9] - row[6]:.1f}*{row[10] - row[7]:.1f}, {row[11]:.1f}" for row in nearest_first))
         fig.tight_layout()
         out = run / f"ground_{times[k]:08.2f}s.png"
         fig.savefig(out, dpi=100)

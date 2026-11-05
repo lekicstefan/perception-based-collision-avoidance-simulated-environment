@@ -109,7 +109,7 @@ class Command:
     data_timestamp: float                # capture time of the data it is based on (the bundle header's t); a newer command replaces an older one
     message: StopMessage | None = None   # None: nothing threatens the car
 
-# ---------------------------------------------------------------- Unity to Python: parsing
+# Unity to Python: parsing
 
 def parse_header(msg) -> Header:
     if len(msg) < HEADER.size:
@@ -203,7 +203,7 @@ def parse_oracle(msg) -> tuple[Header, np.ndarray]:
         raise ProtocolError(f"ORACLE payload {h.payload_length} bytes does not fit {n} objects")
     return h, np.frombuffer(msg, dtype=ORACLE_DTYPE, count=n, offset=HEADER.size + ORACLE_COUNT.size)
 
-# ------------------------------------------------------------ Python to Unity: building and parsing
+# Python to Unity: building and parsing
 
 def json_payload(obj: dict) -> bytes:
     return json.dumps(obj, separators=(",", ":")).encode("utf-8")
