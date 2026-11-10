@@ -2078,7 +2078,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7520626394177946343, guid: a257785b98361ff4e9669d84ddc53ed6, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 136.58167
+      value: 138.31
       objectReference: {fileID: 0}
     - target: {fileID: 7520626394177946343, guid: a257785b98361ff4e9669d84ddc53ed6, type: 3}
       propertyPath: m_LocalRotation.w
@@ -2446,7 +2446,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2265563003664187374, guid: 6847e2d0fe13fe54482723f09f2a1ad6, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 13.562845
+      value: 11.57
       objectReference: {fileID: 0}
     - target: {fileID: 2265563003664187374, guid: 6847e2d0fe13fe54482723f09f2a1ad6, type: 3}
       propertyPath: m_LocalRotation.w
@@ -3732,9 +3732,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CommandExecutor
   vehicle: {fileID: 1128943756}
   driver: {fileID: 1128943761}
-  capGain: 1
-  enforceExpiry: 1
-  logCommands: 0
 --- !u!4 &935829885
 Transform:
   m_ObjectHideFlags: 0
@@ -4608,6 +4605,7 @@ MonoBehaviour:
   maxLateralAccel: 3
   comfortDecel: 2
   comfortAccel: 1.5
+  accelRise: 2
   speedGain: 1
   driverMaxBrake: 3
   lookaheadMin: 2
@@ -6748,7 +6746,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5466055617555833357, guid: 6d845e6895cd6c848846be60e0ecb729, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 193.51924
+      value: 192.21
       objectReference: {fileID: 0}
     - target: {fileID: 5466055617555833357, guid: 6d845e6895cd6c848846be60e0ecb729, type: 3}
       propertyPath: m_LocalRotation.w

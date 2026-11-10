@@ -1,4 +1,5 @@
 import argparse
+import colorsys
 import csv
 import sys
 from pathlib import Path
@@ -12,6 +13,13 @@ from server.preprocessing.ground.reasons import REASON_NAMES
 from server.preprocessing.labels import BUILDING, GROUND, NONE, OTHER
 
 COLOURS = {NONE: "#bbbbbb", GROUND: "#2e9e4f", OTHER: "#d62728", BUILDING: "#1f5fd6"}
+
+
+def cluster_colours(count: int) -> np.ndarray:
+    """One colour for every cluster number, none repeated: the hue steps by the golden ratio, so neighbouring numbers differ a lot,
+    and the strength cycles through three looks."""
+    looks = ((0.85, 0.90), (0.55, 1.00), (1.00, 0.65))
+    return np.array([colorsys.hsv_to_rgb((i * 0.618033988749895) % 1.0, *looks[i % 3]) for i in range(count)])
 
 
 def main() -> None:
@@ -165,12 +173,12 @@ def main() -> None:
             s = int(np.argmin(np.abs(object_times - times[k])))
             ids = object_ids[s].astype(int)
             summary = object_summaries[object_offsets[s]:object_offsets[s + 1]]
-            palette = plt.get_cmap("tab20")
+            table = cluster_colours(max(int(ids.max()) + 1, 1))
             picture = np.tile(np.array(to_rgb(COLOURS[NONE])), (nrows, ncols, 1))
             for kk in (GROUND, BUILDING):
                 picture[labels[k] == kk] = to_rgb(COLOURS[kk])
             picture[(labels[k] == OTHER) & hit] = to_rgb("#444444")
-            picture[ids >= 0] = palette((ids[ids >= 0] % 20))[:, :3]
+            picture[ids >= 0] = table[ids[ids >= 0]]
             ax_object_cells.imshow(picture, aspect="auto", interpolation="nearest")
             for kk in (GROUND, BUILDING):
                 m = hit & (labels[k] == kk)
@@ -178,7 +186,7 @@ def main() -> None:
             noise = hit & (labels[k] == OTHER) & (ids < 0)
             ax_objects.scatter(lat[k][noise], fwd[k][noise], s=3, color="#444444")
             inside = ids >= 0
-            ax_objects.scatter(lat[k][inside], fwd[k][inside], s=5, c=palette(ids[inside] % 20))
+            ax_objects.scatter(lat[k][inside], fwd[k][inside], s=5, c=table[ids[inside]])
             for oid, cells, cx, cy, cz, x0, y0, z0, x1, y1, z1, nearest in summary:
                 ax_objects.text(cy, cx, f"{int(oid)}", fontsize=8)
             nearest_first = sorted(summary.tolist(), key=lambda row: row[11])[:6]

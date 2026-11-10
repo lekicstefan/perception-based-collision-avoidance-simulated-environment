@@ -11,8 +11,7 @@ from importlib import metadata
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PACKAGES = ("numpy", "scipy", "opencv-python", "opencv-python-headless", "opencv-contrib-python", "pyzmq", "numba",
-            "pandas", "pyarrow", "matplotlib", "pytest")
+PACKAGES = ("numpy", "scipy", "opencv-python", "opencv-python-headless", "opencv-contrib-python", "pyzmq", "pandas", "pyarrow", "matplotlib", "pytest")
 
 
 def git_info(repo: Path = REPO_ROOT) -> dict:

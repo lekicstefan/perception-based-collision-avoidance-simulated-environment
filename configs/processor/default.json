@@ -1,6 +1,11 @@
 {
   "schema": 1,
   "name": "default",
+
+  "input": {
+    "maxRangeM": 70
+  },
+
   "ground": {
     "noiseTolM": 0.06,
     "slopeErrorDeg": 4.0,
@@ -19,6 +24,7 @@
     "rowOutlierM": 0.25,
     "footSlopeDeg": 60
   },
+
   "building": {
     "lineTolM": 0.3,
     "lineMinPoints": 2,
@@ -31,9 +37,22 @@
     "sideOffsetM": 3.0,
     "removeByGround": false
   },
+
+  "clustering": {
+    "betaDeg": 10,
+    "gapCapM": 1.5,
+    "gapPitchFactor": 3.0,
+    "minExtentM": 0.3,
+    "mergeMarginM": 0.3,
+    "weakBetaDeg": 4,
+    "collinearTolM": 0.15,
+    "bridgeColumns": 20
+  },
+
   "messages": {
     "minBrake": 1.0
   },
+
   "debug": {
     "keepEvery": 1,
     "keepMax": 1200

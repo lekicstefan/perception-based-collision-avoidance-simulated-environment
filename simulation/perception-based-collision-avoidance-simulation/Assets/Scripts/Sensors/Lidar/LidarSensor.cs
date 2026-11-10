@@ -2,7 +2,7 @@ using Unity.Collections;
 using Unity.Jobs;
 using UnityEngine;
 
-[DefaultExecutionOrder(20)] // after Vehicle and the scripted objects of the same step
+[DefaultExecutionOrder(25)] // after Vehicle and the scripted objects of the same step
 public class LidarSensor : MonoBehaviour
 {
     public SensorRig rig;

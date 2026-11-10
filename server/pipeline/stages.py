@@ -1,3 +1,4 @@
+from server.clustering.stage import ClusteringStage
 from server.danger.drive_script import DriveScript
 from server.geometry.calibration import Calibration
 from server.input.stage import RangeImageStage
@@ -12,10 +13,11 @@ def build_stages(calibration_json: dict, config: ProcessorConfig, script: str, l
     """The pipeline, in the order the stages run."""
     calibration = Calibration.from_dict(calibration_json)
     stages = [
-        RangeImageStage(calibration),                                           # input
+        RangeImageStage(calibration, config.input),                             # input
         GroundStage(calibration, calibration_json, config.ground, config.debug),  # preprocessing
         BuildingStage(calibration, config.building),
-        # clustering, tracking and track prediction go here
+        ClusteringStage(calibration, config.clustering, config.debug),         # clustering
+        # tracking and track prediction go here
     ]
     if script == "drive":
         stages.append(DriveScript())                                            # danger assessment (stand-in)

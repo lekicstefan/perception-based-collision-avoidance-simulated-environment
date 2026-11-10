@@ -3,6 +3,8 @@ import re
 from dataclasses import fields
 from pathlib import Path
 
+from server.clustering.config import ClusteringConfig
+from server.input.config import InputConfig
 from server.output.config import MessageConfig
 from server.pipeline.config import ProcessorConfig
 from server.preprocessing.building.config import BuildingConfig
@@ -19,8 +21,10 @@ def load_config(name: str) -> ProcessorConfig:
     d = json.loads(path.read_text(encoding="utf-8"))
     if d.get("schema") != 1 or d.get("name") != name:
         raise ValueError(f"{path}: schema must be 1 and name must be '{name}'")
-    return ProcessorConfig(name, _build(GroundConfig, d["ground"], "ground"), _build(BuildingConfig, d["building"], "building"),
-                           _build(MessageConfig, d["messages"], "messages"), _build(DebugConfig, d["debug"], "debug"))
+    return ProcessorConfig(name, _build(InputConfig, d["input"], "input"), _build(GroundConfig, d["ground"], "ground"),
+                           _build(BuildingConfig, d["building"], "building"),
+                           _build(ClusteringConfig, d["clustering"], "clustering"), _build(MessageConfig, d["messages"], "messages"),
+                           _build(DebugConfig, d["debug"], "debug"))
 
 
 def _build(cls, d: dict, label: str):

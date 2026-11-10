@@ -261,7 +261,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3121184964896371346, guid: 83606463513ebb644bc275a6076e96eb, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 102.29512
+      value: 101.9
       objectReference: {fileID: 0}
     - target: {fileID: 3121184964896371346, guid: 83606463513ebb644bc275a6076e96eb, type: 3}
       propertyPath: m_LocalRotation.w
@@ -323,7 +323,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3121184964896371346, guid: 83606463513ebb644bc275a6076e96eb, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 256.61377
+      value: 258.48
       objectReference: {fileID: 0}
     - target: {fileID: 3121184964896371346, guid: 83606463513ebb644bc275a6076e96eb, type: 3}
       propertyPath: m_LocalRotation.w
@@ -2510,7 +2510,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2231615900500379501, guid: a16291ae0c2c56c458e95533b24cfae5, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 133.61687
+      value: 131.74
       objectReference: {fileID: 0}
     - target: {fileID: 2231615900500379501, guid: a16291ae0c2c56c458e95533b24cfae5, type: 3}
       propertyPath: m_LocalRotation.w
@@ -2882,7 +2882,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7520626394177946343, guid: a257785b98361ff4e9669d84ddc53ed6, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 196.16147
+      value: 197.93
       objectReference: {fileID: 0}
     - target: {fileID: 7520626394177946343, guid: a257785b98361ff4e9669d84ddc53ed6, type: 3}
       propertyPath: m_LocalRotation.w
@@ -3449,9 +3449,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CommandExecutor
   vehicle: {fileID: 1128943756}
   driver: {fileID: 1128943761}
-  capGain: 1
-  enforceExpiry: 1
-  logCommands: 0
 --- !u!4 &935829885
 Transform:
   m_ObjectHideFlags: 0
@@ -4260,6 +4257,7 @@ MonoBehaviour:
   maxLateralAccel: 3
   comfortDecel: 2
   comfortAccel: 1.5
+  accelRise: 2
   speedGain: 1
   driverMaxBrake: 3
   lookaheadMin: 2

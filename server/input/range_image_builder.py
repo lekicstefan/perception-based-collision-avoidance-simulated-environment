@@ -9,8 +9,9 @@ from server.input.range_image import CellState, RangeImage
 
 
 class RangeImageBuilder:
-    def __init__(self, lidar: LidarCalibration):
+    def __init__(self, lidar: LidarCalibration, max_range_m: float):
         self.lidar = lidar
+        self.max_range_m = max_range_m
         self.geometry = LidarGeometry(lidar)
 
     def convert(self, h: P.Header, raw_ranges: np.ndarray) -> RangeImage:
@@ -22,5 +23,6 @@ class RangeImageBuilder:
         state[raw_ranges == NO_RETURN] = CellState.NO_RETURN
         state[raw_ranges == MAX_RANGE_OR_SKY] = CellState.MAX_RANGE
         range_m = raw_ranges.astype(np.float32) * np.float32(RANGE_UNIT_M)
+        state[range_m > self.max_range_m] = CellState.MAX_RANGE
         range_m[state != CellState.VALID] = np.nan
         return RangeImage(h.t, h.seq, h.pose, h.speed, h.yaw_rate, h.steering_angle, range_m, state)
