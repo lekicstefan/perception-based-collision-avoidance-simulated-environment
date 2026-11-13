@@ -4,6 +4,7 @@ import numpy as np
 
 from server.input.lidar_geometry import LidarGeometry
 from server.input.range_image import RangeImage
+from server.preprocessing.building.attach import attach_fragments
 from server.preprocessing.building.buildings import Buildings, building_cells, find_buildings
 from server.preprocessing.building.config import BuildingConfig
 from server.preprocessing.building.ground_check import groups_that_stay
@@ -18,6 +19,7 @@ class BuildingFinder:
         dirs = geometry.dirs_vehicle
         self.dir_x, self.dir_y, self.dir_z = dirs[..., 0], dirs[..., 1], dirs[..., 2]
         self.origin = geometry.origin
+        self.alpha_v = geometry.alpha_v
         self.links = np.zeros((0, 5))        # of the last scan, for the report
         self.surfaces = np.zeros((0, 4))
 
@@ -32,6 +34,7 @@ class BuildingFinder:
             return labels
         surfaces = find_surfaces(lines, labels.shape[1], c)
         buildings = find_buildings(lines, surfaces, c)
+        buildings = attach_fragments(lines, surfaces, buildings, c, img.range_m, z, self.alpha_v)
         cell_surface, in_building = building_cells(lines, surfaces, buildings)
         stays = groups_that_stay(labels, y, lines, cell_surface, in_building, buildings, c)
         self._relabel(labels, lines, cell_surface, in_building, buildings, stays)
