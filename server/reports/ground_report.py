@@ -114,6 +114,11 @@ def main() -> None:
         tf = np.load(run / "track_frames.npz")
         track_times, track_rows = tf["t"], tf["rows"]
         track_offsets = np.concatenate([[0], np.cumsum(tf["counts"])])
+    risk_times = None
+    if (run / "risk_frames.npz").exists():
+        rf = np.load(run / "risk_frames.npz")
+        risk_times, risk_rows = rf["t"], rf["rows"]
+        risk_offsets = np.concatenate([[0], np.cumsum(rf["counts"])])
     print(f"\n{len(chosen)} pictures:")
     for k in chosen:
         data = cam_data[offsets[k]:offsets[k + 1]]
@@ -139,6 +144,9 @@ def main() -> None:
             s = int(np.argmin(np.abs(track_times - times[k])))
             scan.tracks = track_rows[track_offsets[s]:track_offsets[s + 1]]
             print(track_summary(scan.tracks))
+        if risk_times is not None:
+            s = int(np.argmin(np.abs(risk_times - times[k])))
+            scan.risk_areas = risk_rows[risk_offsets[s]:risk_offsets[s + 1]]
         pictures = [("ground", draw_overview)] + ([("objects", draw_objects)] if scan.cluster_ids is not None else [])
         for name, draw in pictures:
             fig = draw(scan)

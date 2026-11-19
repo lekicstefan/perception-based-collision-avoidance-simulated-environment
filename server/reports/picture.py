@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from server.prediction.risk_area import outline
 from server.preprocessing.labels import BUILDING, GROUND, NONE, OTHER
 
 COLOURS = {NONE: "#bbbbbb", GROUND: "#2e9e4f", OTHER: "#d62728", BUILDING: "#1f5fd6"}
@@ -14,6 +15,9 @@ STATE_TEXT = {"moving": "moving, speed known", "slow": "speed known, under 0.5 m
               "unknown": "speed unknown (or poorly known)", "new": "new, not confirmed yet"}
 UNKNOWN_SPEED_SIGMA = 1.0      # m/s: a track whose speed is known worse than this is drawn as "speed unknown"
 MOVING_SPEED = 0.5             # m/s
+RISK_COLOUR = (0.85, 0.1, 0.4)    # the risk areas
+START_COLOUR, END_COLOUR = "#00897b", "#e65100"    # the boxes of a risk area
+NOTE_POINTS = 7                # the size of the text lists
 ARROW_SECONDS = 1.0            # an arrow is as long as the distance the object moves in this time
 VIEW_LATERAL, VIEW_FORWARD = (25, -25), (0, 60)
 
@@ -34,6 +38,7 @@ class Scan:
     cluster_ids: np.ndarray | None = None
     clusters: np.ndarray | None = None
     tracks: np.ndarray | None = None
+    risk_areas: np.ndarray | None = None
 
 
 def cluster_colours(count: int) -> np.ndarray:
@@ -90,8 +95,8 @@ def draw_objects(scan: Scan):
     from matplotlib.colors import to_rgb
     ids = scan.cluster_ids.astype(int)
     table = cluster_colours(max(int(ids.max()) + 1, 1))
-    fig = plt.figure(figsize=(15.5, 10.5))
-    grid = fig.add_gridspec(2, 3, height_ratios=[0.8, 2.0], width_ratios=[1, 1, 0.95], hspace=0.2, wspace=0.12)
+    fig = plt.figure(figsize=(17, 10.5))
+    grid = fig.add_gridspec(2, 3, height_ratios=[0.8, 2.0], width_ratios=[1, 1, 1.3], hspace=0.2, wspace=0.12)
     camera, cells = fig.add_subplot(grid[0, 0]), fig.add_subplot(grid[0, 1:])
     clusters_top, tracks_top, notes = fig.add_subplot(grid[1, 0]), fig.add_subplot(grid[1, 1]), fig.add_subplot(grid[1, 2])
     _camera(camera, scan, f"Camera at t = {scan.t:.2f} s")
@@ -113,6 +118,8 @@ def draw_objects(scan: Scan):
     _boxes(clusters_top, scan, table)
 
     _top_view(tracks_top, scan, "Tracks from above", faint=True, labels=(GROUND, BUILDING, OTHER), dim=True)
+    _risk_areas(tracks_top, scan)
+    _risk_boxes(tracks_top, scan)
     _tracks(tracks_top, scan)
     _notes(notes, scan)
     fig.suptitle(f"t = {scan.t:.2f} s: objects and tracks", fontsize=12)
@@ -181,6 +188,26 @@ def _boxes(ax, scan: Scan, table: np.ndarray) -> None:
         _label(ax, cy, cx, f"{int(oid)}", "black", size=7)
 
 
+def _risk_areas(ax, scan: Scan) -> None:
+    """The risk area of every confirmed track: where it may be in the coming seconds."""
+    from matplotlib.patches import Polygon
+    if scan.risk_areas is None:
+        return
+    for row in scan.risk_areas:
+        corners = outline(row[1:5], row[5:9])
+        ax.add_patch(Polygon(corners[:, ::-1], closed=True, facecolor=RISK_COLOUR + (0.12,), edgecolor=RISK_COLOUR + (0.6,), linewidth=1.0, zorder=3))
+
+
+def _risk_boxes(ax, scan: Scan) -> None:
+    """The box now and the box at the end of every risk area, plain (dashed) and grown (solid)."""
+    from matplotlib.patches import Rectangle
+    if scan.risk_areas is None:
+        return
+    for row in scan.risk_areas:
+        for box, colour, style in ((row[9:13], START_COLOUR, "--"), (row[13:17], END_COLOUR, "--"), (row[1:5], START_COLOUR, "-"), (row[5:9], END_COLOUR, "-")):
+            ax.add_patch(Rectangle((box[1], box[0]), box[3] - box[1], box[2] - box[0], fill=False, edgecolor=colour, linestyle=style, linewidth=1.0, zorder=4))
+
+
 def _tracks(ax, scan: Scan) -> None:
     """Every track as a ring (or a cross when no cluster matched it), its number, and for a speed that is known an arrow.
     An arrow that runs past the edge of the picture is cut off there."""
@@ -201,24 +228,44 @@ def _tracks(ax, scan: Scan) -> None:
 
 
 def _notes(ax, scan: Scan) -> None:
-    """The legend of the track states, and the tracks and objects nearest to the car as text."""
+    """The legend (the track states, then the boxes and the risk area beside them), and two lists as text, each in two columns: the tracks and the objects in view."""
     from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
     ax.axis("off")
     handles = [Line2D([], [], marker="o", linestyle="none", markerfacecolor="none", markeredgecolor=STATE_COLOURS[s], markersize=9,
                       markeredgewidth=1.6, label=text) for s, text in STATE_TEXT.items()]
     handles.append(Line2D([], [], marker="x", linestyle="none", color="black", markersize=8, label="no cluster matched it this frame"))
-    ax.legend(handles=handles, loc="upper left", frameon=False, fontsize=8, title=f"tracks (T): ring colour = state, arrow = {ARROW_SECONDS:g} s of motion", title_fontsize=8)
-    lines = []
-    if scan.tracks is not None and len(scan.tracks):
-        lines.append("tracks, nearest first: id, state, ahead, speed +- uncertainty (m/s)")
-        for r in scan.tracks[np.argsort(np.hypot(scan.tracks[:, 1], scan.tracks[:, 2]))][:14]:
+    handles += [Line2D([], [], color=c, linestyle=s, label=f"{n} box, {k}") for n, c in (("start", START_COLOUR), ("end", END_COLOUR)) for k, s in (("plain", "--"), ("grown", "-"))]
+    handles.append(Patch(facecolor=RISK_COLOUR + (0.12,), edgecolor=RISK_COLOUR + (0.6,), label="risk area (known speed)"))
+    ax.legend(handles=handles, ncol=2, loc="upper left", frameon=False, fontsize=7.5, columnspacing=1.2, title=f"tracks (T): ring colour = state, arrow = {ARROW_SECONDS:g} s of motion", title_fontsize=8)
+    lists = []
+    if scan.tracks is not None:
+        x, y = scan.tracks[:, 1], scan.tracks[:, 2]
+        in_view = scan.tracks[(x >= VIEW_FORWARD[0]) & (x <= VIEW_FORWARD[1]) & (np.abs(y) <= VIEW_LATERAL[0])]
+        items = []
+        for r in in_view[np.argsort(in_view[:, 0])]:
             speed = float(np.hypot(r[3], r[4]))
-            lines.append(f"T{int(r[0]):<4d} {track_state(r[5], r[6], speed, r[10]):<8s} {r[1]:5.1f} m   {speed:4.1f} +- {r[10]:.1f}")
+            items.append(f"T{int(r[0]):<4d} {track_state(r[5], r[6], speed, r[10]):<8s} {r[1]:5.1f} m   {speed:4.1f} +- {r[10]:.1f}")
+        lists.append(([f"{len(in_view)} tracks in view, by id:", "id, state, ahead, speed +- uncertainty (m/s)"], items))
     if scan.clusters is not None and len(scan.clusters):
-        lines += ["", "objects, nearest first: number, cells, size (m), distance"]
-        for row in sorted(scan.clusters.tolist(), key=lambda r: r[11])[:8]:
-            lines.append(f"{int(row[0]):<4d} {int(row[1]):5d} cells  {row[8] - row[5]:.1f}x{row[9] - row[6]:.1f}x{row[10] - row[7]:.1f}   {row[11]:.1f} m")
-    ax.text(0.0, 0.68, "\n".join(lines), transform=ax.transAxes, family="monospace", fontsize=7.5, va="top")
+        x, y = scan.clusters[:, 2], scan.clusters[:, 3]
+        in_view = scan.clusters[(x >= VIEW_FORWARD[0]) & (x <= VIEW_FORWARD[1]) & (np.abs(y) <= VIEW_LATERAL[0])]
+        items = [f"{int(r[0]):<4d} {int(r[1]):5d} cells  {r[8] - r[5]:.1f}x{r[9] - r[6]:.1f}x{r[10] - r[7]:.1f}   {r[11]:.1f} m"
+                 for r in in_view[np.argsort(in_view[:, 0])].tolist()]
+        lists.append(([f"{len(in_view)} objects in view, by number:", "number, cells, size (m), distance"], items))
+    row = 2
+    for heading, items in lists:
+        half = (len(items) + 1) // 2
+        _text(ax, 0.0, row, heading)
+        _text(ax, 0.0, row + len(heading), items[:half])
+        _text(ax, 0.5, row + len(heading), items[half:])
+        row += len(heading) + half + 3
+
+
+def _text(ax, left: float, row: int, lines: list[str]) -> None:
+    """Lines of text, `row` lines below the top of the panel, `left` of the way across it."""
+    ax.annotate("\n".join(lines), (left, 0.78), xycoords="axes fraction", xytext=(0, -row * NOTE_POINTS * 1.2), textcoords="offset points",
+                family="monospace", fontsize=NOTE_POINTS, va="top")
 
 
 def _label_legend(fig) -> None:

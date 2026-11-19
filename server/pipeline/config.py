@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from server.clustering.config import ClusteringConfig
 from server.input.config import InputConfig
 from server.output.config import MessageConfig
+from server.prediction.config import PredictionConfig
 from server.preprocessing.building.config import BuildingConfig
 from server.preprocessing.ground.config import GroundConfig
 from server.recording.debug_config import DebugConfig
@@ -17,5 +18,6 @@ class ProcessorConfig:
     building: BuildingConfig
     clustering: ClusteringConfig
     tracking: TrackingConfig
+    prediction: PredictionConfig
     messages: MessageConfig
     debug: DebugConfig

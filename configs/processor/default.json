@@ -73,6 +73,13 @@
     "mergeSpeedMps": 1.0
   },
 
+  "prediction": {
+    "horizonS": 4.0,
+    "maxSpeedSigmaMps": 1.0,
+    "minSpeedMps": 0.3,
+    "speedSigmaFactor": 1.0
+  },
+
   "messages": {
     "minBrake": 1.0
   },

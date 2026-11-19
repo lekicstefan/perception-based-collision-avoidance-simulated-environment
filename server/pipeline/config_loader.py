@@ -7,6 +7,7 @@ from server.clustering.config import ClusteringConfig
 from server.input.config import InputConfig
 from server.output.config import MessageConfig
 from server.pipeline.config import ProcessorConfig
+from server.prediction.config import PredictionConfig
 from server.preprocessing.building.config import BuildingConfig
 from server.preprocessing.ground.config import GroundConfig
 from server.recording.debug_config import DebugConfig
@@ -25,6 +26,7 @@ def load_config(name: str) -> ProcessorConfig:
     return ProcessorConfig(name, _build(InputConfig, d["input"], "input"), _build(GroundConfig, d["ground"], "ground"),
                            _build(BuildingConfig, d["building"], "building"),
                            _build(ClusteringConfig, d["clustering"], "clustering"), _build(TrackingConfig, d["tracking"], "tracking"),
+                           _build(PredictionConfig, d["prediction"], "prediction"),
                            _build(MessageConfig, d["messages"], "messages"),
                            _build(DebugConfig, d["debug"], "debug"))
 

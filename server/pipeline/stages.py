@@ -5,6 +5,7 @@ from server.input.stage import RangeImageStage
 from server.output.stage import MessageStage
 from server.pipeline.config import ProcessorConfig
 from server.pipeline.load_stage import LoadStage
+from server.prediction.stage import PredictionStage
 from server.preprocessing.building.stage import BuildingStage
 from server.preprocessing.ground.stage import GroundStage
 from server.tracking.stage import TrackingStage
@@ -19,7 +20,7 @@ def build_stages(calibration_json: dict, config: ProcessorConfig, script: str, l
         BuildingStage(calibration, config.building),
         ClusteringStage(calibration, config.clustering, config.debug),         # clustering
         TrackingStage(calibration, config.tracking, config.debug),             # tracking
-        # track prediction goes here
+        PredictionStage(config.prediction, config.debug),                      # track prediction
     ]
     if script == "drive":
         stages.append(DriveScript())                                            # danger assessment (stand-in)

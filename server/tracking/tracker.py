@@ -147,7 +147,7 @@ class Tracker:
     def _snapshot(self, tr: Tracked) -> Track:
         c = self.config
         return Track(tr.id, tr.state[:2].copy(), tr.state[2:].copy(), float(np.sqrt((tr.cov[2, 2] + tr.cov[3, 3]) / 2.0)),
-                     tr.hits >= c.confirm_hits, tr.static_frames >= c.static_confirm_frames, tr.misses, tr.age, tr.extent,
+                     tr.cov[2:, 2:].copy(), tr.hits >= c.confirm_hits, tr.static_frames >= c.static_confirm_frames, tr.misses, tr.age, tr.extent,
                      tr.box_min, tr.box_max, tr.nearest, tr.kind)
 
 

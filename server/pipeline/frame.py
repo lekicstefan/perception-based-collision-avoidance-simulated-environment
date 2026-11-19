@@ -7,6 +7,7 @@ import numpy as np
 from server.clustering.clusters import Cluster
 from server.communication import protocol as P
 from server.input.range_image import RangeImage
+from server.prediction.risk_area import RiskArea
 from server.tracking.track import Track
 
 
@@ -21,6 +22,7 @@ class Frame:
     clusters: list[Cluster] = field(default_factory=list)    # clustering: one card per cluster
     tracks: list[Track] = field(default_factory=list)        # tracking: the tracked objects
     ended_tracks: set[int] = field(default_factory=set)      # tracking: ids of the tracks that ended in this frame
+    risk_areas: list[RiskArea] = field(default_factory=list)   # track prediction: where each confirmed object may be in the coming seconds
     risks: dict[int, float] = field(default_factory=dict)    # danger assessment: object id -> stop position (odometer, m) seen in this frame
     removed: set[int] = field(default_factory=set)           # danger assessment: object ids whose message is dropped now
     message: P.StopMessage | None = None       # output: the one message sent to the car

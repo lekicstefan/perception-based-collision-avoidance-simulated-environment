@@ -12,6 +12,7 @@ class Track:
     position: np.ndarray     # x, y of the middle of the object
     velocity: np.ndarray     # vx, vy in m/s, the speed of the object itself (the speed of the car is removed)
     speed_sigma_mps: float   # how sure the speed is: smaller is surer
+    velocity_cov: np.ndarray # the uncertainty of the velocity in full: 2 x 2, world frame
     confirmed: bool          # seen in enough frames to count as an object
     static: bool             # not moving, with strong evidence; an object that moves is never static
     misses: int              # frames in a row without a matching cluster: then the track is only extrapolated
