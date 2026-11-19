@@ -7,6 +7,7 @@ from server.pipeline.config import ProcessorConfig
 from server.pipeline.load_stage import LoadStage
 from server.preprocessing.building.stage import BuildingStage
 from server.preprocessing.ground.stage import GroundStage
+from server.tracking.stage import TrackingStage
 
 
 def build_stages(calibration_json: dict, config: ProcessorConfig, script: str, load_ms: float) -> list:
@@ -17,7 +18,8 @@ def build_stages(calibration_json: dict, config: ProcessorConfig, script: str, l
         GroundStage(calibration, calibration_json, config.ground, config.debug),  # preprocessing
         BuildingStage(calibration, config.building),
         ClusteringStage(calibration, config.clustering, config.debug),         # clustering
-        # tracking and track prediction go here
+        TrackingStage(calibration, config.tracking, config.debug),             # tracking
+        # track prediction goes here
     ]
     if script == "drive":
         stages.append(DriveScript())                                            # danger assessment (stand-in)

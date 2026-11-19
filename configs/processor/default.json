@@ -49,6 +49,30 @@
     "bridgeColumns": 20
   },
 
+  "tracking": {
+    "accelSigmaMps2": 2.0,
+    "sigmaBothEdgesM": 0.15,
+    "sigmaOneEdgeM": 0.4,
+    "sigmaNoEdgeM": 0.3,
+    "noEdgeAcrossFraction": 0.3,
+    "sigmaPerRangeM": 0.01,
+    "initialSpeedSigmaMps": 5.0,
+    "edgeSeeThroughM": 0.5,
+    "edgeRealFraction": 0.7,
+    "gateChi2": 16.0,
+    "attachMarginM": 0.3,
+    "attachFraction": 0.8,
+    "minExtentM": 0.5,
+    "confirmHits": 3,
+    "maxMisses": 8,
+    "maxMissesTentative": 2,
+    "staticMaxSpeedMps": 0.5,
+    "staticMaxSigmaMps": 0.5,
+    "staticConfirmFrames": 10,
+    "mergeFrames": 3,
+    "mergeSpeedMps": 1.0
+  },
+
   "messages": {
     "minBrake": 1.0
   },

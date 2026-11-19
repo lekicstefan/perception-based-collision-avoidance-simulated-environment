@@ -10,6 +10,7 @@ from server.pipeline.config import ProcessorConfig
 from server.preprocessing.building.config import BuildingConfig
 from server.preprocessing.ground.config import GroundConfig
 from server.recording.debug_config import DebugConfig
+from server.tracking.config import TrackingConfig
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs" / "processor"
 
@@ -23,7 +24,8 @@ def load_config(name: str) -> ProcessorConfig:
         raise ValueError(f"{path}: schema must be 1 and name must be '{name}'")
     return ProcessorConfig(name, _build(InputConfig, d["input"], "input"), _build(GroundConfig, d["ground"], "ground"),
                            _build(BuildingConfig, d["building"], "building"),
-                           _build(ClusteringConfig, d["clustering"], "clustering"), _build(MessageConfig, d["messages"], "messages"),
+                           _build(ClusteringConfig, d["clustering"], "clustering"), _build(TrackingConfig, d["tracking"], "tracking"),
+                           _build(MessageConfig, d["messages"], "messages"),
                            _build(DebugConfig, d["debug"], "debug"))
 
 

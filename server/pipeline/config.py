@@ -6,6 +6,7 @@ from server.output.config import MessageConfig
 from server.preprocessing.building.config import BuildingConfig
 from server.preprocessing.ground.config import GroundConfig
 from server.recording.debug_config import DebugConfig
+from server.tracking.config import TrackingConfig
 
 
 @dataclass(frozen=True)
@@ -15,5 +16,6 @@ class ProcessorConfig:
     ground: GroundConfig
     building: BuildingConfig
     clustering: ClusteringConfig
+    tracking: TrackingConfig
     messages: MessageConfig
     debug: DebugConfig

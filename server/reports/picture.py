@@ -1,0 +1,234 @@
+from __future__ import annotations
+
+import colorsys
+from dataclasses import dataclass
+
+import numpy as np
+
+from server.preprocessing.labels import BUILDING, GROUND, NONE, OTHER
+
+COLOURS = {NONE: "#bbbbbb", GROUND: "#2e9e4f", OTHER: "#d62728", BUILDING: "#1f5fd6"}
+LABEL_NAMES = {GROUND: "ground", OTHER: "other", BUILDING: "building", NONE: "no return or nothing hit"}
+STATE_COLOURS = {"moving": "black", "slow": "#2e7d32", "static": "#808080", "unknown": "#1565c0", "new": "#ef6c00"}
+STATE_TEXT = {"moving": "moving, speed known", "slow": "speed known, under 0.5 m/s", "static": "static (strong evidence)",
+              "unknown": "speed unknown (or poorly known)", "new": "new, not confirmed yet"}
+UNKNOWN_SPEED_SIGMA = 1.0      # m/s: a track whose speed is known worse than this is drawn as "speed unknown"
+MOVING_SPEED = 0.5             # m/s
+ARROW_SECONDS = 1.0            # an arrow is as long as the distance the object moves in this time
+VIEW_LATERAL, VIEW_FORWARD = (25, -25), (0, 60)
+
+
+@dataclass
+class Scan:
+    """Everything one picture needs, for one kept scan. Positions are in the vehicle frame."""
+    t: float
+    labels: np.ndarray
+    hit: np.ndarray
+    lat: np.ndarray                      # y of every cell, positive to the left
+    fwd: np.ndarray                      # x of every cell, forward
+    height: np.ndarray
+    camera: np.ndarray | None
+    tint: float
+    links: np.ndarray | None = None
+    surfaces: np.ndarray | None = None
+    cluster_ids: np.ndarray | None = None
+    clusters: np.ndarray | None = None
+    tracks: np.ndarray | None = None
+
+
+def cluster_colours(count: int) -> np.ndarray:
+    """One colour for every cluster number, none repeated: the hue steps by the golden ratio, so neighbouring numbers differ a lot,
+    and the strength cycles through three looks."""
+    looks = ((0.85, 0.90), (0.55, 1.00), (1.00, 0.65))
+    return np.array([colorsys.hsv_to_rgb((i * 0.618033988749895) % 1.0, *looks[i % 3]) for i in range(count)])
+
+
+def track_state(confirmed, static, speed: float, sigma: float) -> str:
+    """How a track is drawn. A speed that is not known well is never drawn as moving or as static."""
+    if not confirmed:
+        return "new"
+    if static:
+        return "static"
+    if sigma > UNKNOWN_SPEED_SIGMA:
+        return "unknown"
+    return "moving" if speed > MOVING_SPEED else "slow"
+
+
+def track_summary(rows: np.ndarray) -> str:
+    states = [track_state(r[5], r[6], float(np.hypot(r[3], r[4])), r[10]) for r in rows]
+    counts = {s: states.count(s) for s in STATE_COLOURS}
+    moving = [f"T{int(r[0])} {np.hypot(r[3], r[4]):.1f} m/s" for r, s in zip(rows, states) if s == "moving"]
+    return (f"  tracks: {len(rows)} ({counts['moving']} moving, {counts['slow']} slow, {counts['static']} static, "
+            f"{counts['unknown']} speed unknown, {counts['new']} new); moving: " + ("; ".join(moving) or "none"))
+
+
+# ------------------------------------------------------------------ the two pictures
+def draw_overview(scan: Scan):
+    """Labels: the camera, the lidar cells, the cells from above and from the side, and the building surfaces."""
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import ListedColormap
+    fig = plt.figure(figsize=(14, 12.5))
+    grid = fig.add_gridspec(3, 2, height_ratios=[0.95, 0.5, 1.9], hspace=0.3, wspace=0.12)
+    camera, side = fig.add_subplot(grid[0, 0]), fig.add_subplot(grid[0, 1])
+    cells = fig.add_subplot(grid[1, :])
+    labels_top, surfaces_top = fig.add_subplot(grid[2, 0]), fig.add_subplot(grid[2, 1])
+    _camera(camera, scan, f"Camera at t = {scan.t:.2f} s, tinted {scan.tint:.0%} by label")
+    cells.imshow(scan.labels, cmap=ListedColormap([COLOURS[k] for k in (NONE, GROUND, OTHER, BUILDING)]), vmin=0, vmax=3, aspect="auto", interpolation="nearest")
+    cells.set_title("Lidar cells by label (top row = highest beam, left = left of the car)", fontsize=10)
+    cells.tick_params(labelsize=8)
+    _top_view(labels_top, scan, "Labels from above")
+    _top_view(surfaces_top, scan, "Building surfaces from above (numbers = area in m2)", faint=True)
+    _surfaces(surfaces_top, scan)
+    _side_view(side, scan)
+    _label_legend(fig)
+    return fig
+
+
+def draw_objects(scan: Scan):
+    """Clusters and tracks: the lidar cells and the view from above by cluster, and the tracks with their state."""
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import to_rgb
+    ids = scan.cluster_ids.astype(int)
+    table = cluster_colours(max(int(ids.max()) + 1, 1))
+    fig = plt.figure(figsize=(15.5, 10.5))
+    grid = fig.add_gridspec(2, 3, height_ratios=[0.8, 2.0], width_ratios=[1, 1, 0.95], hspace=0.2, wspace=0.12)
+    camera, cells = fig.add_subplot(grid[0, 0]), fig.add_subplot(grid[0, 1:])
+    clusters_top, tracks_top, notes = fig.add_subplot(grid[1, 0]), fig.add_subplot(grid[1, 1]), fig.add_subplot(grid[1, 2])
+    _camera(camera, scan, f"Camera at t = {scan.t:.2f} s")
+
+    picture = np.tile(np.array(to_rgb(COLOURS[NONE])), (*ids.shape, 1))
+    for kk in (GROUND, BUILDING):
+        picture[scan.labels == kk] = to_rgb(COLOURS[kk])
+    picture[(scan.labels == OTHER) & scan.hit] = to_rgb("#444444")
+    picture[ids >= 0] = table[ids[ids >= 0]]
+    cells.imshow(picture, aspect="auto", interpolation="nearest")
+    cells.set_title("Lidar cells by cluster (dark grey = not in a cluster, green ground, blue building)", fontsize=10)
+    cells.tick_params(labelsize=8)
+
+    _top_view(clusters_top, scan, "Clusters from above (outline = box, number = cluster)", faint=True, labels=(GROUND, BUILDING))
+    noise = scan.hit & (scan.labels == OTHER) & (ids < 0)
+    clusters_top.scatter(scan.lat[noise], scan.fwd[noise], s=3, color="#444444", linewidths=0)
+    inside = ids >= 0
+    clusters_top.scatter(scan.lat[inside], scan.fwd[inside], s=5, c=table[ids[inside]], linewidths=0)
+    _boxes(clusters_top, scan, table)
+
+    _top_view(tracks_top, scan, "Tracks from above", faint=True, labels=(GROUND, BUILDING, OTHER), dim=True)
+    _tracks(tracks_top, scan)
+    _notes(notes, scan)
+    fig.suptitle(f"t = {scan.t:.2f} s: objects and tracks", fontsize=12)
+    return fig
+
+
+# ------------------------------------------------------------------ parts
+def _camera(ax, scan: Scan, title: str) -> None:
+    if scan.camera is not None:
+        ax.imshow(scan.camera)
+        ax.set_title(title, fontsize=10)
+    else:
+        ax.set_title("no camera frame kept for this scan", fontsize=10)
+    ax.axis("off")
+
+
+def _top_view(ax, scan: Scan, title: str, faint: bool = False, labels=(GROUND, OTHER, BUILDING), dim: bool = False) -> None:
+    """Cells seen from above, with the car at the bottom. faint draws the ground and the buildings pale, dim all of it very pale."""
+    from matplotlib.patches import Rectangle
+    for kk in labels:
+        m = scan.hit & (scan.labels == kk)
+        alpha = 0.18 if dim else (0.3 if faint and kk != OTHER else 1.0)
+        ax.scatter(scan.lat[m], scan.fwd[m], s=3, color=COLOURS[kk] if not dim else "#999999", alpha=alpha, linewidths=0)
+    ax.set_xlim(*VIEW_LATERAL)
+    ax.set_ylim(*VIEW_FORWARD)
+    ax.set_aspect("equal")
+    ax.set_title(title, fontsize=10)
+    ax.set_xlabel("sideways (m), left is positive", fontsize=8)
+    ax.set_ylabel("forward (m)", fontsize=8)
+    ax.tick_params(labelsize=8)
+    ax.grid(alpha=0.3)
+    ax.add_patch(Rectangle((-0.95, -0.5), 1.9, 4.5, color="black", alpha=0.55, zorder=5))
+
+
+def _side_view(ax, scan: Scan) -> None:
+    for kk in (GROUND, OTHER, BUILDING):
+        m = scan.hit & (scan.labels == kk)
+        ax.scatter(scan.fwd[m], scan.height[m], s=3, color=COLOURS[kk], linewidths=0)
+    ax.set_xlim(0, 60)
+    ax.set_ylim(-1, 4)
+    ax.set_title("Side view", fontsize=10)
+    ax.set_xlabel("forward (m)", fontsize=8)
+    ax.set_ylabel("height (m)", fontsize=8)
+    ax.tick_params(labelsize=8)
+    ax.grid(alpha=0.3)
+
+
+def _surfaces(ax, scan: Scan) -> None:
+    """The links between vertical lines: black = building, orange = removed by the ground check, grey = not a building."""
+    if scan.links is None:
+        return
+    shade = {0: "#888888", 1: "black", 2: "tab:orange"}
+    for x0, y0, x1, y1, status in sorted(scan.links.tolist(), key=lambda l: l[4] == 1):
+        ax.plot([y0, y1], [x0, x1], color=shade[int(status)], linewidth=1.0 if status == 0 else 2.0)
+    for cx, cy, area, status in scan.surfaces:
+        if area >= 5.0:
+            _label(ax, cy, cx, f"{area:.0f}", shade[int(status)], size=7)
+
+
+def _boxes(ax, scan: Scan, table: np.ndarray) -> None:
+    """The box of every cluster seen from above, and its number."""
+    from matplotlib.patches import Rectangle
+    for oid, cells, cx, cy, cz, x0, y0, z0, x1, y1, z1, nearest in scan.clusters:
+        colour = table[int(oid)]
+        ax.add_patch(Rectangle((y0, x0), y1 - y0, x1 - x0, fill=False, edgecolor=colour, linewidth=1.0, alpha=0.9))
+        _label(ax, cy, cx, f"{int(oid)}", "black", size=7)
+
+
+def _tracks(ax, scan: Scan) -> None:
+    """Every track as a ring (or a cross when no cluster matched it), its number, and for a speed that is known an arrow.
+    An arrow that runs past the edge of the picture is cut off there."""
+    from matplotlib.patches import FancyArrowPatch
+    if scan.tracks is None:
+        return
+    for tid, x, y, vx, vy, confirmed, static, misses, kind, extent, sigma in scan.tracks:
+        speed = float(np.hypot(vx, vy))
+        state = track_state(confirmed, static, speed, sigma)
+        colour = STATE_COLOURS[state]
+        ax.plot([y], [x], marker="x" if misses > 0 else "o", markersize=10, markerfacecolor="none", markeredgecolor=colour,
+                markeredgewidth=1.6, linestyle="none", zorder=6)
+        text = f"T{int(tid)}" + (f" {speed:.1f}" if state in ("moving", "slow") else ("?" if state == "unknown" else ""))
+        _label(ax, y - 0.5, x, text, colour, size=7.5)
+        if state == "moving":
+            ax.add_patch(FancyArrowPatch((y, x), (y + ARROW_SECONDS * vy, x + ARROW_SECONDS * vx), arrowstyle="-|>", mutation_scale=10,
+                                         color=colour, lw=1.8, zorder=6))
+
+
+def _notes(ax, scan: Scan) -> None:
+    """The legend of the track states, and the tracks and objects nearest to the car as text."""
+    from matplotlib.lines import Line2D
+    ax.axis("off")
+    handles = [Line2D([], [], marker="o", linestyle="none", markerfacecolor="none", markeredgecolor=STATE_COLOURS[s], markersize=9,
+                      markeredgewidth=1.6, label=text) for s, text in STATE_TEXT.items()]
+    handles.append(Line2D([], [], marker="x", linestyle="none", color="black", markersize=8, label="no cluster matched it this frame"))
+    ax.legend(handles=handles, loc="upper left", frameon=False, fontsize=8, title=f"tracks (T): ring colour = state, arrow = {ARROW_SECONDS:g} s of motion", title_fontsize=8)
+    lines = []
+    if scan.tracks is not None and len(scan.tracks):
+        lines.append("tracks, nearest first: id, state, ahead, speed +- uncertainty (m/s)")
+        for r in scan.tracks[np.argsort(np.hypot(scan.tracks[:, 1], scan.tracks[:, 2]))][:14]:
+            speed = float(np.hypot(r[3], r[4]))
+            lines.append(f"T{int(r[0]):<4d} {track_state(r[5], r[6], speed, r[10]):<8s} {r[1]:5.1f} m   {speed:4.1f} +- {r[10]:.1f}")
+    if scan.clusters is not None and len(scan.clusters):
+        lines += ["", "objects, nearest first: number, cells, size (m), distance"]
+        for row in sorted(scan.clusters.tolist(), key=lambda r: r[11])[:8]:
+            lines.append(f"{int(row[0]):<4d} {int(row[1]):5d} cells  {row[8] - row[5]:.1f}x{row[9] - row[6]:.1f}x{row[10] - row[7]:.1f}   {row[11]:.1f} m")
+    ax.text(0.0, 0.68, "\n".join(lines), transform=ax.transAxes, family="monospace", fontsize=7.5, va="top")
+
+
+def _label_legend(fig) -> None:
+    from matplotlib.patches import Patch
+    fig.legend(handles=[Patch(color=COLOURS[k], label=LABEL_NAMES[k]) for k in (GROUND, OTHER, BUILDING, NONE)],
+               loc="lower center", ncol=4, frameon=False, fontsize=9)
+
+
+def _label(ax, x, y, text: str, colour, size: float = 8) -> None:
+    """Text with a white outline, so it can be read over points. It is cut off at the edge of the picture."""
+    import matplotlib.patheffects as effects
+    ax.text(x, y, text, fontsize=size, color=colour, fontweight="bold", clip_on=True, zorder=7,
+            path_effects=[effects.withStroke(linewidth=2.4, foreground="white")])

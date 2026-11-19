@@ -1,5 +1,4 @@
 import argparse
-import colorsys
 import csv
 import sys
 from pathlib import Path
@@ -11,15 +10,7 @@ from server.geometry.calibration import Calibration
 from server.input.lidar_geometry import LidarGeometry
 from server.preprocessing.ground.reasons import REASON_NAMES
 from server.preprocessing.labels import BUILDING, GROUND, NONE, OTHER
-
-COLOURS = {NONE: "#bbbbbb", GROUND: "#2e9e4f", OTHER: "#d62728", BUILDING: "#1f5fd6"}
-
-
-def cluster_colours(count: int) -> np.ndarray:
-    """One colour for every cluster number, none repeated: the hue steps by the golden ratio, so neighbouring numbers differ a lot,
-    and the strength cycles through three looks."""
-    looks = ((0.85, 0.90), (0.55, 1.00), (1.00, 0.65))
-    return np.array([colorsys.hsv_to_rgb((i * 0.618033988749895) % 1.0, *looks[i % 3]) for i in range(count)])
+from server.reports.picture import COLOURS, Scan, draw_objects, draw_overview, track_summary
 
 
 def main() -> None:
@@ -101,7 +92,6 @@ def main() -> None:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        from matplotlib.colors import ListedColormap, to_rgb
     except ImportError:
         return
     calibration = Calibration.from_json(str(z["calibration"]))
@@ -109,7 +99,6 @@ def main() -> None:
     origin = calibration.lidar.mount.translation()
     cam_w, cam_h, cam_fmt = (int(v) for v in z["camera_format"])
     offsets, cam_data = z["camera_offsets"], z["camera_data"]
-    cmap = ListedColormap([COLOURS[k] for k in (NONE, GROUND, OTHER, BUILDING)])
     surface_times = None
     if building.exists():
         b = np.load(building)
@@ -120,83 +109,43 @@ def main() -> None:
         o = np.load(objects_file)
         object_times, object_ids, object_summaries = o["t"], o["ids"], o["summaries"]
         object_offsets = np.concatenate([[0], np.cumsum(o["summary_counts"])])
+    track_times = None
+    if (run / "track_frames.npz").exists():
+        tf = np.load(run / "track_frames.npz")
+        track_times, track_rows = tf["t"], tf["rows"]
+        track_offsets = np.concatenate([[0], np.cumsum(tf["counts"])])
     print(f"\n{len(chosen)} pictures:")
     for k in chosen:
-        hit = hit_all[k]
-        fig = plt.figure(figsize=(11, 22))
-        grid = fig.add_gridspec(5, 2, height_ratios=[0.9, 0.7, 1.5, 1.5, 0.8])
-        ax = [fig.add_subplot(grid[0, :]), fig.add_subplot(grid[1, :]), fig.add_subplot(grid[2, 0]), fig.add_subplot(grid[2, 1]), fig.add_subplot(grid[4, :])]
-        ax_objects, ax_object_cells = fig.add_subplot(grid[3, 0]), fig.add_subplot(grid[3, 1])
         data = cam_data[offsets[k]:offsets[k + 1]]
+        camera = None
         if len(data):
             rgb = P.camera_to_rgb(P.CameraPayload(cam_w, cam_h, P.CameraFormat(cam_fmt), memoryview(data)))
-            ax[0].imshow(tint_camera(rgb, labels[k], ranges[k], calibration, dirs, origin, args.tint, args.reach))
-            ax[0].set_title(f"camera at t = {times[k]:.2f} s, tinted {args.tint:.0%}: green ground, grey no return or no hit, red other, blue building")
-        else:
-            ax[0].set_title("no camera frame kept for this scan")
-        ax[0].axis("off")
-        ax[1].imshow(labels[k], cmap=cmap, vmin=0, vmax=3, aspect="auto", interpolation="nearest")
-        ax[1].set_title("lidar cells (row 0 on top is the highest beam, left is the left of the car)  grey no return or no hit, green ground, red other, blue building")
-        for panel, (u, v, name) in zip(ax[2:], [(lat[k], fwd[k], "from above: y (m, positive = left, on the left), x forward (m)"),
-                                                (lat[k], fwd[k], "from above, with the surfaces: black = building, orange = removed by the ground check, grey = not a building, numbers are areas in m2"),
-                                                (fwd[k], height[k], "from the side: x forward (m), height (m)")]):
-            for kk in (GROUND, OTHER, BUILDING):
-                m = hit & (labels[k] == kk)
-                panel.scatter(u[m], v[m], s=3, color=COLOURS[kk])
-            panel.set_title(name)
-            panel.grid(alpha=0.3)
-        for panel in ax[2:4]:
-            panel.set_xlim(25, -25)
-            panel.set_ylim(0, 60)
-            panel.set_aspect("equal")
+            camera = tint_camera(rgb, labels[k], ranges[k], calibration, dirs, origin, args.tint, args.reach)
+        scan = Scan(float(times[k]), labels[k], hit_all[k], lat[k], fwd[k], height[k], camera, args.tint)
         if surface_times is not None:
             s = int(np.argmin(np.abs(surface_times - times[k])))
-            links = link_array[link_offsets[s]:link_offsets[s + 1]]
-            surfaces = surface_array[surface_offsets[s]:surface_offsets[s + 1]]
-            shade = {0: "#888888", 1: "black", 2: "tab:orange"}
-            for x0, y0, x1, y1, status in sorted(links.tolist(), key=lambda l: l[4] == 1):
-                ax[3].plot([y0, y1], [x0, x1], color=shade[int(status)], linewidth=1.0 if status == 0 else 2.0)
-            for cx, cy, area, status in surfaces:
-                if area >= 5.0:
-                    ax[3].text(cy, cx, f"{area:.0f}", fontsize=7, color=shade[int(status)])
-            biggest = sorted(surfaces.tolist(), key=lambda s_: -s_[2])[:8]
+            scan.links = link_array[link_offsets[s]:link_offsets[s + 1]]
+            scan.surfaces = surface_array[surface_offsets[s]:surface_offsets[s + 1]]
+            biggest = sorted(scan.surfaces.tolist(), key=lambda s_: -s_[2])[:8]
             print(f"  t = {times[k]:.2f} s, largest surfaces (m2, * = building, x = removed by the ground check): " + ", ".join(f"{a:.0f}{' *x'[int(st)]}".rstrip() for _, _, a, st in biggest))
-        ax[4].set_xlim(0, 60)
-        ax[4].set_ylim(-1, 4)
-        ax_objects.set_title("objects from above: one colour per object, numbers are object ids")
-        ax_object_cells.set_title("lidar cells: one colour per object, dark grey = other but not in an object, green ground, blue building")
-        ax_objects.set_xlim(25, -25)
-        ax_objects.set_ylim(0, 60)
-        ax_objects.set_aspect("equal")
-        ax_objects.grid(alpha=0.3)
         if object_times is not None:
             s = int(np.argmin(np.abs(object_times - times[k])))
-            ids = object_ids[s].astype(int)
-            summary = object_summaries[object_offsets[s]:object_offsets[s + 1]]
-            table = cluster_colours(max(int(ids.max()) + 1, 1))
-            picture = np.tile(np.array(to_rgb(COLOURS[NONE])), (nrows, ncols, 1))
-            for kk in (GROUND, BUILDING):
-                picture[labels[k] == kk] = to_rgb(COLOURS[kk])
-            picture[(labels[k] == OTHER) & hit] = to_rgb("#444444")
-            picture[ids >= 0] = table[ids[ids >= 0]]
-            ax_object_cells.imshow(picture, aspect="auto", interpolation="nearest")
-            for kk in (GROUND, BUILDING):
-                m = hit & (labels[k] == kk)
-                ax_objects.scatter(lat[k][m], fwd[k][m], s=2, color=COLOURS[kk], alpha=0.4)
-            noise = hit & (labels[k] == OTHER) & (ids < 0)
-            ax_objects.scatter(lat[k][noise], fwd[k][noise], s=3, color="#444444")
-            inside = ids >= 0
-            ax_objects.scatter(lat[k][inside], fwd[k][inside], s=5, c=table[ids[inside]])
-            for oid, cells, cx, cy, cz, x0, y0, z0, x1, y1, z1, nearest in summary:
-                ax_objects.text(cy, cx, f"{int(oid)}", fontsize=8)
-            nearest_first = sorted(summary.tolist(), key=lambda row: row[11])[:6]
-            print(f"  t = {times[k]:.2f} s, {len(summary)} objects, the nearest (id: cells, size x*y*z m, nearest point m): " + "; ".join(
+            scan.cluster_ids = object_ids[s].astype(int)
+            scan.clusters = object_summaries[object_offsets[s]:object_offsets[s + 1]]
+            nearest_first = sorted(scan.clusters.tolist(), key=lambda row: row[11])[:6]
+            print(f"  t = {times[k]:.2f} s, {len(scan.clusters)} objects, the nearest (id: cells, size x*y*z m, nearest point m): " + "; ".join(
                 f"{int(row[0])}: {int(row[1])}, {row[8] - row[5]:.1f}*{row[9] - row[6]:.1f}*{row[10] - row[7]:.1f}, {row[11]:.1f}" for row in nearest_first))
-        fig.tight_layout()
-        out = run / f"ground_{times[k]:08.2f}s.png"
-        fig.savefig(out, dpi=100)
-        plt.close(fig)
-        print(f"  {out}")
+        if track_times is not None:
+            s = int(np.argmin(np.abs(track_times - times[k])))
+            scan.tracks = track_rows[track_offsets[s]:track_offsets[s + 1]]
+            print(track_summary(scan.tracks))
+        pictures = [("ground", draw_overview)] + ([("objects", draw_objects)] if scan.cluster_ids is not None else [])
+        for name, draw in pictures:
+            fig = draw(scan)
+            out = run / f"{name}_{times[k]:08.2f}s.png"
+            fig.savefig(out, dpi=100, bbox_inches="tight")
+            plt.close(fig)
+            print(f"  {out}")
 
 
 def choose(times: np.ndarray, args) -> list:

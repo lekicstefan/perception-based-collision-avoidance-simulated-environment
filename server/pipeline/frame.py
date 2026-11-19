@@ -7,6 +7,7 @@ import numpy as np
 from server.clustering.clusters import Cluster
 from server.communication import protocol as P
 from server.input.range_image import RangeImage
+from server.tracking.track import Track
 
 
 @dataclass
@@ -18,6 +19,8 @@ class Frame:
     ground: np.ndarray | None = None           # preprocessing: label per cell (see labels.py); buildings replace some OTHER cells
     cluster_labels: np.ndarray | None = None   # clustering: the cluster number of every cell, -1 for cells in no cluster
     clusters: list[Cluster] = field(default_factory=list)    # clustering: one card per cluster
+    tracks: list[Track] = field(default_factory=list)        # tracking: the tracked objects
+    ended_tracks: set[int] = field(default_factory=set)      # tracking: ids of the tracks that ended in this frame
     risks: dict[int, float] = field(default_factory=dict)    # danger assessment: object id -> stop position (odometer, m) seen in this frame
     removed: set[int] = field(default_factory=set)           # danger assessment: object ids whose message is dropped now
     message: P.StopMessage | None = None       # output: the one message sent to the car
