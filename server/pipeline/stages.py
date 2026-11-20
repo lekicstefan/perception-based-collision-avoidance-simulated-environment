@@ -1,4 +1,5 @@
 from server.clustering.stage import ClusteringStage
+from server.collision.stage import CollisionStage
 from server.danger.drive_script import DriveScript
 from server.geometry.calibration import Calibration
 from server.input.stage import RangeImageStage
@@ -21,6 +22,7 @@ def build_stages(calibration_json: dict, config: ProcessorConfig, script: str, l
         ClusteringStage(calibration, config.clustering, config.debug),         # clustering
         TrackingStage(calibration, config.tracking, config.debug),             # tracking
         PredictionStage(config.prediction, config.debug),                      # track prediction
+        CollisionStage(config.collision, config.debug),                        # collision prediction
     ]
     if script == "drive":
         stages.append(DriveScript())                                            # danger assessment (stand-in)

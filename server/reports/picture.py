@@ -16,10 +16,12 @@ STATE_TEXT = {"moving": "moving, speed known", "slow": "speed known, under 0.5 m
 UNKNOWN_SPEED_SIGMA = 1.0      # m/s: a track whose speed is known worse than this is drawn as "speed unknown"
 MOVING_SPEED = 0.5             # m/s
 RISK_COLOUR = (0.85, 0.1, 0.4)    # the risk areas
+COLLISION_COLOUR = (0.8, 0.0, 0.0)    # the risk areas that lead to a collision
+CAR_BOX = (-0.5, -0.95, 4.0, 0.95)    # x0, y0, x1, y1 of the car as drawn when the run has no collision data
 START_COLOUR, END_COLOUR = "#00897b", "#e65100"    # the boxes of a risk area
 NOTE_POINTS = 7                # the size of the text lists
 ARROW_SECONDS = 1.0            # an arrow is as long as the distance the object moves in this time
-VIEW_LATERAL, VIEW_FORWARD = (25, -25), (0, 60)
+VIEW_LATERAL, VIEW_FORWARD = (25, -25), (-10, 60)
 
 
 @dataclass
@@ -39,6 +41,8 @@ class Scan:
     clusters: np.ndarray | None = None
     tracks: np.ndarray | None = None
     risk_areas: np.ndarray | None = None
+    collisions: np.ndarray | None = None
+    car: np.ndarray | None = None
 
 
 def cluster_colours(count: int) -> np.ndarray:
@@ -57,6 +61,26 @@ def track_state(confirmed, static, speed: float, sigma: float) -> str:
     if sigma > UNKNOWN_SPEED_SIGMA:
         return "unknown"
     return "moving" if speed > MOVING_SPEED else "slow"
+
+
+def collision_summary(scan: Scan) -> str:
+    """The collisions of a scan as text: when, and where the object is, how it moves and what its box is (grown, then plain), all in the car's frame."""
+    tracks = {int(r[0]): r for r in scan.tracks} if scan.tracks is not None else {}
+    areas = {int(r[0]): r for r in scan.risk_areas} if scan.risk_areas is not None else {}
+    text = f"  collisions: {len(scan.collisions)}"
+    for c in scan.collisions:
+        text += f"; T{int(c[0])} in {c[1]:.1f} s ({c[3]:.0f} m)"
+        if int(c[0]) in tracks:
+            t = tracks[int(c[0])]
+            text += f", at {t[1]:.1f} ahead {t[2]:.1f} left, moving {t[3]:.1f} ahead {t[4]:.1f} left (m/s)"
+        if int(c[0]) in areas:
+            a = areas[int(c[0])]
+            text += f", box now {_box_text(a[1:5])}, plain {_box_text(a[9:13])}"
+    return text
+
+
+def _box_text(b: np.ndarray) -> str:
+    return f"ahead {b[0]:.1f} to {b[2]:.1f}, left {b[1]:.1f} to {b[3]:.1f}"
 
 
 def track_summary(rows: np.ndarray) -> str:
@@ -120,6 +144,7 @@ def draw_objects(scan: Scan):
     _top_view(tracks_top, scan, "Tracks from above", faint=True, labels=(GROUND, BUILDING, OTHER), dim=True)
     _risk_areas(tracks_top, scan)
     _risk_boxes(tracks_top, scan)
+    _collisions(tracks_top, scan)
     _tracks(tracks_top, scan)
     _notes(notes, scan)
     fig.suptitle(f"t = {scan.t:.2f} s: objects and tracks", fontsize=12)
@@ -151,7 +176,8 @@ def _top_view(ax, scan: Scan, title: str, faint: bool = False, labels=(GROUND, O
     ax.set_ylabel("forward (m)", fontsize=8)
     ax.tick_params(labelsize=8)
     ax.grid(alpha=0.3)
-    ax.add_patch(Rectangle((-0.95, -0.5), 1.9, 4.5, color="black", alpha=0.55, zorder=5))
+    x0, y0, x1, y1 = CAR_BOX if scan.car is None else scan.car
+    ax.add_patch(Rectangle((y0, x0), y1 - y0, x1 - x0, color="black", alpha=0.55, zorder=5))
 
 
 def _side_view(ax, scan: Scan) -> None:
@@ -208,6 +234,18 @@ def _risk_boxes(ax, scan: Scan) -> None:
             ax.add_patch(Rectangle((box[1], box[0]), box[3] - box[1], box[2] - box[0], fill=False, edgecolor=colour, linestyle=style, linewidth=1.0, zorder=4))
 
 
+def _collisions(ax, scan: Scan) -> None:
+    """The risk areas that lead to a collision, in red, with the seconds until the first contact."""
+    from matplotlib.patches import Polygon
+    if scan.collisions is None or scan.risk_areas is None:
+        return
+    areas = {int(r[0]): r for r in scan.risk_areas}
+    for tid, enter, leave, distance in scan.collisions:
+        row = areas[int(tid)]
+        ax.add_patch(Polygon(outline(row[1:5], row[5:9])[:, ::-1], closed=True, facecolor=COLLISION_COLOUR + (0.25,), edgecolor=COLLISION_COLOUR, linewidth=1.8, zorder=5))
+        _label(ax, (row[2] + row[4]) / 2.0, (row[1] + row[3]) / 2.0 + 1.0, f"{enter:.1f} s", COLLISION_COLOUR, size=8)
+
+
 def _tracks(ax, scan: Scan) -> None:
     """Every track as a ring (or a cross when no cluster matched it), its number, and for a speed that is known an arrow.
     An arrow that runs past the edge of the picture is cut off there."""
@@ -237,6 +275,7 @@ def _notes(ax, scan: Scan) -> None:
     handles.append(Line2D([], [], marker="x", linestyle="none", color="black", markersize=8, label="no cluster matched it this frame"))
     handles += [Line2D([], [], color=c, linestyle=s, label=f"{n} box, {k}") for n, c in (("start", START_COLOUR), ("end", END_COLOUR)) for k, s in (("plain", "--"), ("grown", "-"))]
     handles.append(Patch(facecolor=RISK_COLOUR + (0.12,), edgecolor=RISK_COLOUR + (0.6,), label="risk area (known speed)"))
+    handles.append(Patch(facecolor=COLLISION_COLOUR + (0.25,), edgecolor=COLLISION_COLOUR, label="collision course, seconds to contact"))
     ax.legend(handles=handles, ncol=2, loc="upper left", frameon=False, fontsize=7.5, columnspacing=1.2, title=f"tracks (T): ring colour = state, arrow = {ARROW_SECONDS:g} s of motion", title_fontsize=8)
     lists = []
     if scan.tracks is not None:

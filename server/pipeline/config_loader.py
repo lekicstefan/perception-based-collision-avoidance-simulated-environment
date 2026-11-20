@@ -4,6 +4,7 @@ from dataclasses import fields
 from pathlib import Path
 
 from server.clustering.config import ClusteringConfig
+from server.collision.config import CollisionConfig
 from server.input.config import InputConfig
 from server.output.config import MessageConfig
 from server.pipeline.config import ProcessorConfig
@@ -27,6 +28,7 @@ def load_config(name: str) -> ProcessorConfig:
                            _build(BuildingConfig, d["building"], "building"),
                            _build(ClusteringConfig, d["clustering"], "clustering"), _build(TrackingConfig, d["tracking"], "tracking"),
                            _build(PredictionConfig, d["prediction"], "prediction"),
+                           _build(CollisionConfig, d["collision"], "collision"),
                            _build(MessageConfig, d["messages"], "messages"),
                            _build(DebugConfig, d["debug"], "debug"))
 

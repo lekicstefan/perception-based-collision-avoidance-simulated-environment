@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from server.clustering.config import ClusteringConfig
+from server.collision.config import CollisionConfig
 from server.input.config import InputConfig
 from server.output.config import MessageConfig
 from server.prediction.config import PredictionConfig
@@ -19,5 +20,6 @@ class ProcessorConfig:
     clustering: ClusteringConfig
     tracking: TrackingConfig
     prediction: PredictionConfig
+    collision: CollisionConfig
     messages: MessageConfig
     debug: DebugConfig

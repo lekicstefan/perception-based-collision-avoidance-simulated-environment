@@ -80,6 +80,13 @@
     "speedSigmaFactor": 1.0
   },
 
+  "collision": {
+    "carFrontM": 3.61,
+    "carRearM": 0.99,
+    "carHalfWidthM": 1.085,
+    "marginM": 0.0
+  },
+
   "messages": {
     "minBrake": 1.0
   },
