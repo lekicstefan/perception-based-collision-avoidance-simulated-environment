@@ -8,6 +8,7 @@ from server.prediction.config import PredictionConfig
 from server.preprocessing.building.config import BuildingConfig
 from server.preprocessing.ground.config import GroundConfig
 from server.recording.debug_config import DebugConfig
+from server.response.config import ResponseConfig
 from server.tracking.config import TrackingConfig
 
 
@@ -21,5 +22,6 @@ class ProcessorConfig:
     tracking: TrackingConfig
     prediction: PredictionConfig
     collision: CollisionConfig
+    response: ResponseConfig
     messages: MessageConfig
     debug: DebugConfig

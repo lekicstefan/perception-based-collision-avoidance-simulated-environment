@@ -23,6 +23,21 @@ def match(predicted: np.ndarray, pos_cov: np.ndarray, measured: np.ndarray, meas
     return [(int(i), int(j)) for i, j in zip(rows, cols) if cost[i, j] < FORBIDDEN]
 
 
+def match_in_rounds(rounds: list[list[int]], predicted: np.ndarray, pos_cov: np.ndarray, measured: np.ndarray, meas_cov: np.ndarray,
+                    gate_chi2: float) -> list[tuple[int, int]]:
+    """The same matching, but in turns: the tracks of the first round (their indices) choose among all clusters, the tracks of the
+    next round among the clusters that are left, and so on. A track of a later round never takes a cluster from an earlier one.
+    Returns pairs of (track, cluster)."""
+    pairs: list[tuple[int, int]] = []
+    free = list(range(len(measured)))
+    for tracks in rounds:
+        for i, j in match(predicted[tracks], pos_cov[tracks], measured[free], meas_cov[free], gate_chi2):
+            pairs.append((tracks[i], free[j]))
+        used = {j for _, j in pairs}
+        free = [j for j in free if j not in used]
+    return pairs
+
+
 def attach(leftover: list[int], box_min: np.ndarray, box_max: np.ndarray, centre: np.ndarray, extent: np.ndarray,
            matched_extent: np.ndarray, config: TrackingConfig) -> dict[int, int]:
     """Left-over clusters that are probably the missing part of a track: a track that matched a cluster spanning much

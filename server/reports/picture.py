@@ -42,6 +42,7 @@ class Scan:
     tracks: np.ndarray | None = None
     risk_areas: np.ndarray | None = None
     collisions: np.ndarray | None = None
+    responses: np.ndarray | None = None
     car: np.ndarray | None = None
 
 
@@ -76,6 +77,14 @@ def collision_summary(scan: Scan) -> str:
         if int(c[0]) in areas:
             a = areas[int(c[0])]
             text += f", box now {_box_text(a[1:5])}, plain {_box_text(a[9:13])}"
+    return text
+
+
+def response_summary(scan: Scan) -> str:
+    """The message pool of a scan as text: for each message its frames in a row (or ACTIVE), the distance to its stop position and the braking that needs."""
+    text = f"  messages in the pool: {len(scan.responses)}"
+    for r in scan.responses:
+        text += f"; T{int(r[0])} {'ACTIVE' if r[2] else str(int(r[1])) + ' frames'}, stop {r[3]:.1f} m ahead, needs {r[4]:.1f} m/s2"
     return text
 
 
@@ -240,10 +249,13 @@ def _collisions(ax, scan: Scan) -> None:
     if scan.collisions is None or scan.risk_areas is None:
         return
     areas = {int(r[0]): r for r in scan.risk_areas}
+    messages = {int(r[0]): r for r in scan.responses} if scan.responses is not None else {}
     for tid, enter, leave, distance in scan.collisions:
         row = areas[int(tid)]
+        message = messages.get(int(tid))
+        text = f"{enter:.1f} s" if message is None else (f"{enter:.1f} s, ACTIVE {message[4]:.1f} m/s2" if message[2] else f"{enter:.1f} s, {int(message[1])} fr")
         ax.add_patch(Polygon(outline(row[1:5], row[5:9])[:, ::-1], closed=True, facecolor=COLLISION_COLOUR + (0.25,), edgecolor=COLLISION_COLOUR, linewidth=1.8, zorder=5))
-        _label(ax, (row[2] + row[4]) / 2.0, (row[1] + row[3]) / 2.0 + 1.0, f"{enter:.1f} s", COLLISION_COLOUR, size=8)
+        _label(ax, (row[2] + row[4]) / 2.0, (row[1] + row[3]) / 2.0 + 1.0, text, COLLISION_COLOUR, size=8)
 
 
 def _tracks(ax, scan: Scan) -> None:
@@ -275,7 +287,7 @@ def _notes(ax, scan: Scan) -> None:
     handles.append(Line2D([], [], marker="x", linestyle="none", color="black", markersize=8, label="no cluster matched it this frame"))
     handles += [Line2D([], [], color=c, linestyle=s, label=f"{n} box, {k}") for n, c in (("start", START_COLOUR), ("end", END_COLOUR)) for k, s in (("plain", "--"), ("grown", "-"))]
     handles.append(Patch(facecolor=RISK_COLOUR + (0.12,), edgecolor=RISK_COLOUR + (0.6,), label="risk area (known speed)"))
-    handles.append(Patch(facecolor=COLLISION_COLOUR + (0.25,), edgecolor=COLLISION_COLOUR, label="collision course, seconds to contact"))
+    handles.append(Patch(facecolor=COLLISION_COLOUR + (0.25,), edgecolor=COLLISION_COLOUR, label="collision course: time, frames or ACTIVE"))
     ax.legend(handles=handles, ncol=2, loc="upper left", frameon=False, fontsize=7.5, columnspacing=1.2, title=f"tracks (T): ring colour = state, arrow = {ARROW_SECONDS:g} s of motion", title_fontsize=8)
     lists = []
     if scan.tracks is not None:

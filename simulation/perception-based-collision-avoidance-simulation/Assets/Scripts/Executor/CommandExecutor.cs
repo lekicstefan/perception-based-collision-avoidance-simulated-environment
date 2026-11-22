@@ -61,7 +61,10 @@ public class CommandExecutor : MonoBehaviour
                 ObjectId = message.objectId;
                 // the car keeps its speed until the actuation delay has passed, so that distance is not left for braking
                 float remaining = (float)(message.stop - vehicle.Odometer) - v * vehicle.actuationDelay;
-                Brake = remaining > 0f ? Mathf.Min(v * v / (2f * remaining), vehicle.maxBrake) : vehicle.maxBrake;
+                // the braking then rises at the jerk limit, which costs about v * a / (2 * jerk) more distance: this solves
+                // remaining = v^2 / (2a) + v * a / (2 * jerk) for a (without the ramp, jerk -> infinity, it is v^2 / (2 * remaining))
+                float reach = remaining * remaining - v * v * v / vehicle.jerkLimit;
+                Brake = remaining > 0f && reach >= 0f ? Mathf.Min(v * v / (remaining + Mathf.Sqrt(reach)), vehicle.maxBrake) : vehicle.maxBrake;
             }
         }
 

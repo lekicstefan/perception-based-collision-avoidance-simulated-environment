@@ -76,6 +76,7 @@
   "prediction": {
     "horizonS": 4.0,
     "maxSpeedSigmaMps": 1.0,
+    "minSpeedSigmas": 2.0,
     "minSpeedMps": 0.3,
     "speedSigmaFactor": 1.0
   },
@@ -85,6 +86,17 @@
     "carRearM": 0.99,
     "carHalfWidthM": 1.085,
     "marginM": 0.0
+  },
+
+  "response": {
+    "clearanceM": 0.1,
+    "framesPerContactS": 4.0,
+    "minFrames": 2,
+    "ignoreNewWithinS": 0.0,
+    "inactiveFrames": 5,
+    "removeFrames": 30,
+    "staticMinSpeedMps": 5.56,
+    "staticObjectMps": 0.3
   },
 
   "messages": {

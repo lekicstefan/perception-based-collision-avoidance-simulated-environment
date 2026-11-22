@@ -12,6 +12,7 @@ from server.prediction.config import PredictionConfig
 from server.preprocessing.building.config import BuildingConfig
 from server.preprocessing.ground.config import GroundConfig
 from server.recording.debug_config import DebugConfig
+from server.response.config import ResponseConfig
 from server.tracking.config import TrackingConfig
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs" / "processor"
@@ -29,6 +30,7 @@ def load_config(name: str) -> ProcessorConfig:
                            _build(ClusteringConfig, d["clustering"], "clustering"), _build(TrackingConfig, d["tracking"], "tracking"),
                            _build(PredictionConfig, d["prediction"], "prediction"),
                            _build(CollisionConfig, d["collision"], "collision"),
+                           _build(ResponseConfig, d["response"], "response"),
                            _build(MessageConfig, d["messages"], "messages"),
                            _build(DebugConfig, d["debug"], "debug"))
 

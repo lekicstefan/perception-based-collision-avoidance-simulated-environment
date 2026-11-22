@@ -10,7 +10,7 @@ from server.geometry.calibration import Calibration
 from server.input.lidar_geometry import LidarGeometry
 from server.preprocessing.ground.reasons import REASON_NAMES
 from server.preprocessing.labels import BUILDING, GROUND, NONE, OTHER
-from server.reports.picture import COLOURS, Scan, collision_summary, draw_objects, draw_overview, track_summary
+from server.reports.picture import COLOURS, Scan, collision_summary, draw_objects, draw_overview, response_summary, track_summary
 
 
 def main() -> None:
@@ -124,6 +124,11 @@ def main() -> None:
         cf = np.load(run / "collision_frames.npz")
         collision_times, collision_rows, car = cf["t"], cf["rows"], cf["car"]
         collision_offsets = np.concatenate([[0], np.cumsum(cf["counts"])])
+    response_times = None
+    if (run / "response_frames.npz").exists():
+        sf = np.load(run / "response_frames.npz")
+        response_times, response_rows = sf["t"], sf["rows"]
+        response_offsets = np.concatenate([[0], np.cumsum(sf["counts"])])
     print(f"\n{len(chosen)} pictures:")
     for k in chosen:
         data = cam_data[offsets[k]:offsets[k + 1]]
@@ -156,6 +161,10 @@ def main() -> None:
             s = int(np.argmin(np.abs(collision_times - times[k])))
             scan.collisions, scan.car = collision_rows[collision_offsets[s]:collision_offsets[s + 1]], car
             print(collision_summary(scan))
+        if response_times is not None:
+            s = int(np.argmin(np.abs(response_times - times[k])))
+            scan.responses = response_rows[response_offsets[s]:response_offsets[s + 1]]
+            print(response_summary(scan))
         pictures = [("ground", draw_overview)] + ([("objects", draw_objects)] if scan.cluster_ids is not None else [])
         for name, draw in pictures:
             fig = draw(scan)

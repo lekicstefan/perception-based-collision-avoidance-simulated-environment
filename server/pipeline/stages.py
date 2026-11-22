@@ -9,6 +9,7 @@ from server.pipeline.load_stage import LoadStage
 from server.prediction.stage import PredictionStage
 from server.preprocessing.building.stage import BuildingStage
 from server.preprocessing.ground.stage import GroundStage
+from server.response.stage import ResponseStage
 from server.tracking.stage import TrackingStage
 
 
@@ -25,7 +26,9 @@ def build_stages(calibration_json: dict, config: ProcessorConfig, script: str, l
         CollisionStage(config.collision, config.debug),                        # collision prediction
     ]
     if script == "drive":
-        stages.append(DriveScript())                                            # danger assessment (stand-in)
+        stages.append(DriveScript())                                            # response decision (stand-in)
+    else:
+        stages.append(ResponseStage(config.response, config.debug))             # response decision
     if load_ms > 0:
         stages.append(LoadStage(load_ms))
     stages.append(MessageStage(config.messages))                                # output

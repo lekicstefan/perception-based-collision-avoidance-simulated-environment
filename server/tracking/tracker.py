@@ -6,7 +6,7 @@ import numpy as np
 
 from server.clustering.clusters import Cluster
 from server.geometry.frames import rotate_to_world, vehicle_to_world, world_to_vehicle
-from server.tracking.association import attach, match
+from server.tracking.association import attach, match_in_rounds
 from server.tracking.config import TrackingConfig
 from server.tracking.edges import Edges
 from server.tracking.kalman import predict, update
@@ -69,12 +69,16 @@ class Tracker:
         return [self._snapshot(tr) for tr in self.tracks], ended
 
     def _assign(self, pose: tuple, clusters: list[Cluster], singles: list[Measurement]) -> tuple[dict[int, list[int]], list[int]]:
-        """Which clusters belong to which track. Returns the clusters of every track that has any, and the clusters nobody claimed."""
+        """Which clusters belong to which track. Tracks that were seen in the last frame and are confirmed choose first, then the
+        others (the ones that were lost and the new ones) choose among the clusters that are left. Returns the clusters of every
+        track that has any, and the clusters nobody claimed."""
         predicted = np.array([tr.state[:2] for tr in self.tracks]).reshape(-1, 2)
         pos_cov = np.array([tr.cov[:2, :2] for tr in self.tracks]).reshape(-1, 2, 2)
         measured = vehicle_to_world(np.array([m.centre for m in singles]).reshape(-1, 2), pose)
         meas_cov = np.array([_to_world(m.cov, pose) for m in singles]).reshape(-1, 2, 2)
-        pairs = match(predicted, pos_cov, measured, meas_cov, self.config.gate_chi2)
+        established = [i for i, tr in enumerate(self.tracks) if tr.misses == 0 and tr.hits >= self.config.confirm_hits]
+        others = [i for i in range(len(self.tracks)) if i not in established]
+        pairs = match_in_rounds([established, others], predicted, pos_cov, measured, meas_cov, self.config.gate_chi2)
         members = {i: [j] for i, j in pairs}
         taken = {j for _, j in pairs}
         leftover = [j for j in range(len(clusters)) if j not in taken]
