@@ -49,6 +49,25 @@
     "bridgeColumns": 20
   },
 
+  "signs": {
+    "enabled": true,
+    "modelPath": "models/signs/signs.pt",
+    "asynchronous": true,
+    "maxSideOffsetM": 0.5,
+    "clearanceM": 1.0,
+    "stopHoldS": 2.0,
+    "maxRangeM": 45,
+    "maxClusters": 30,
+    "zLowM": 0.5,
+    "zHighM": 3.5,
+    "minProbability": 0.90,
+    "linkProbability": 0.50,
+    "confirmFrames": 3,
+    "overlapFraction": 0.5,
+    "linkRadiusM": 2.0,
+    "forgetS": 2.0
+  },
+
   "tracking": {
     "accelSigmaMps2": 2.0,
     "sigmaBothEdgesM": 0.15,

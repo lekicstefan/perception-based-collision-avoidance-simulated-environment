@@ -13,6 +13,7 @@ from server.preprocessing.building.config import BuildingConfig
 from server.preprocessing.ground.config import GroundConfig
 from server.recording.debug_config import DebugConfig
 from server.response.config import ResponseConfig
+from server.signs.config import SignsConfig
 from server.tracking.config import TrackingConfig
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs" / "processor"
@@ -26,13 +27,14 @@ def load_config(name: str) -> ProcessorConfig:
     if d.get("schema") != 1 or d.get("name") != name:
         raise ValueError(f"{path}: schema must be 1 and name must be '{name}'")
     return ProcessorConfig(name, _build(InputConfig, d["input"], "input"), _build(GroundConfig, d["ground"], "ground"),
-                           _build(BuildingConfig, d["building"], "building"),
-                           _build(ClusteringConfig, d["clustering"], "clustering"), _build(TrackingConfig, d["tracking"], "tracking"),
-                           _build(PredictionConfig, d["prediction"], "prediction"),
-                           _build(CollisionConfig, d["collision"], "collision"),
-                           _build(ResponseConfig, d["response"], "response"),
-                           _build(MessageConfig, d["messages"], "messages"),
-                           _build(DebugConfig, d["debug"], "debug"))
+                            _build(BuildingConfig, d["building"], "building"),
+                            _build(ClusteringConfig, d["clustering"], "clustering"), _build(TrackingConfig, d["tracking"], "tracking"),
+                            _build(PredictionConfig, d["prediction"], "prediction"),
+                            _build(CollisionConfig, d["collision"], "collision"),
+                            _build(ResponseConfig, d["response"], "response"),
+                            _build(MessageConfig, d["messages"], "messages"),
+                            _build(DebugConfig, d["debug"], "debug"),
+                            _build(SignsConfig, d["signs"], "signs"))
 
 
 def _build(cls, d: dict, label: str):

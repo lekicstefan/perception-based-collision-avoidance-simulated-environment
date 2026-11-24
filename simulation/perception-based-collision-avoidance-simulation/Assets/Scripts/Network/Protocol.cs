@@ -4,10 +4,10 @@ using System.Text;
 
 public static class Protocol
 {
-    public const ushort Version = 1;
+    public const ushort Version = 2;
     public const int HeaderSize = 88;
     public const int CommandHeaderSize = 12;
-    public const int CommandPayloadSize = 24;
+    public const int CommandPayloadSize = 48;
     public const int BundleTimingSize = 40;      // frame id, flags, capture / built / sent time stamps, odometer
     public const int BundleBuiltOffset = HeaderSize + 16, BundleSentOffset = HeaderSize + 24;
     public const byte BundleHasLidar = 1, BundleHasCamera = 2;
@@ -223,13 +223,22 @@ public static class Protocol
                 return true;
 
             case CmdType.Command:
-                // data timestamp f64, has message u8, 3 reserved, object id u32, stop position f64
                 if (length != CommandPayloadSize) { error = "COMMAND payload has the wrong size"; return false; }
+                
                 cmd.dataTimestamp = r.F64();
                 cmd.hasMessage = r.U8() != 0;
                 r.U8(); r.U16();
                 cmd.message.objectId = r.U32();
                 cmd.message.stop = r.F64();
+
+                cmd.hasSign = r.U8() != 0;
+                cmd.sign.kind = (SignKind)r.U8();
+                r.U16();
+                cmd.sign.signId = r.U32();
+                cmd.sign.position = r.F64();
+                cmd.sign.targetSpeed = r.F32();
+                cmd.sign.hold = r.F32();
+
                 return true;
 
             default:                      // Telemetry

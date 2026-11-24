@@ -3,4 +3,5 @@ __pycache__/
 .pytest_cache/
 notes/
 runs/
+signs_data/
 *.pyc

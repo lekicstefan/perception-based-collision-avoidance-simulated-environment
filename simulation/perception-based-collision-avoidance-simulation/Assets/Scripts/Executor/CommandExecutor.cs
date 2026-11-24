@@ -4,7 +4,7 @@ using UnityEngine;
 [DefaultExecutionOrder(5)] // after Vehicle (-100) and RouteDriver (0)
 public class CommandExecutor : MonoBehaviour
 {
-    public enum Rule { Driver, Stop }
+    public enum Rule { Driver, Stop, Sign }
 
     public Vehicle vehicle;
     public RouteDriver driver;
@@ -18,10 +18,13 @@ public class CommandExecutor : MonoBehaviour
     public bool Waiting { get; private set; }           // stopped with a message in force
     public float DataAge { get; private set; }          // sim time from the capture of the newest command's data to its application
     public int Ignored { get; private set; }            // commands that arrived after a newer one
+    public bool SignActive { get { return sign.Active; } }
+    public float SignBrake { get { return sign.Brake; } }
 
     readonly ConcurrentQueue<VehicleCommand> incoming = new ConcurrentQueue<VehicleCommand>();
     double lastTimestamp = double.NegativeInfinity;
     StopMessage message;
+    readonly SignReaction sign = new SignReaction();
 
     public void Submit(VehicleCommand c) { incoming.Enqueue(c); } // any thread
 
@@ -68,17 +71,23 @@ public class CommandExecutor : MonoBehaviour
             }
         }
 
+        // a sign message starts or updates the sign reaction; a command without one leaves a running reaction alone
+        if (got && latest.hasSign) sign.Offer(latest.sign, v, vehicle.Odometer, vehicle.actuationDelay, vehicle.jerkLimit, vehicle.maxBrake);
+        float signBrake = sign.Step(v, Time.fixedDeltaTime);
+
         Remaining = HasMessage ? (float)(message.stop - vehicle.Odometer) : 0f;
         Waiting = HasMessage && v < 0.05f;
 
         // the system can only brake
         float aDrv = driver != null ? driver.DesiredAccel : 0f;
-        float aOut = HasMessage ? Mathf.Min(aDrv, -Brake) : aDrv;
-        AppliedRule = HasMessage ? Rule.Stop : Rule.Driver;
+        float obstacleBrake = HasMessage ? Brake : 0f;
+        float brakeNow = Mathf.Max(obstacleBrake, signBrake);
+        float aOut = (HasMessage || signBrake > 0f) ? Mathf.Min(aDrv, -brakeNow) : aDrv;
+        AppliedRule = signBrake > obstacleBrake ? Rule.Sign : HasMessage ? Rule.Stop : Rule.Driver;
         AppliedAccel = aOut;
         vehicle.RequestedAccel = aOut;
 
         // while braking the driver does not wind up: its acceleration starts again from zero after the release
-        if (HasMessage && driver != null) driver.ResetAccel();
+        if ((HasMessage || sign.Active) && driver != null) driver.ResetAccel();
     }
 }

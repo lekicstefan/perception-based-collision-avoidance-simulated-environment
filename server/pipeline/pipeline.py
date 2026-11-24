@@ -15,14 +15,14 @@ class Pipeline:
         self.run_dir = run_log.dir
         self.table = run_log.table("stages", ["t_ms"] + [s.name for s in stages])
 
-    def run(self, frame: Frame) -> P.StopMessage | None:
+    def run(self, frame: Frame) -> Frame | None:
         ms = []
         for s in self.stages:
             start = time.perf_counter_ns()
             s.process(frame)
             ms.append(f"{(time.perf_counter_ns() - start) / 1e6:.2f}")
         self.table.row(round(frame.header.t * 1000), *ms)
-        return frame.message
+        return frame
 
     def save(self) -> None:
         for s in self.stages:

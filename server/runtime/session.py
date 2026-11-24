@@ -68,9 +68,9 @@ class Session:
         """Every bundle gets exactly one command back."""
         bundle = P.parse_bundle(incoming.raw, incoming.header)
         parsed = time.perf_counter_ns()
-        message = self.pipeline.run(Frame(incoming.header, bundle))
+        frame = self.pipeline.run(Frame(incoming.header, bundle))
         done = time.perf_counter_ns()
-        self.link.send_command(P.Command(data_timestamp=incoming.header.t, message=message))
+        self.link.send_command(P.Command(data_timestamp=incoming.header.t, message=frame.message, sign=frame.sign_message))
         sent = time.perf_counter_ns()
         self.latency.add(incoming, bundle, parsed, done, sent)
 

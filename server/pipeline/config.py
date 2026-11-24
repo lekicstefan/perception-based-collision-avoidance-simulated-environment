@@ -9,6 +9,7 @@ from server.preprocessing.building.config import BuildingConfig
 from server.preprocessing.ground.config import GroundConfig
 from server.recording.debug_config import DebugConfig
 from server.response.config import ResponseConfig
+from server.signs.config import SignsConfig
 from server.tracking.config import TrackingConfig
 
 
@@ -25,3 +26,4 @@ class ProcessorConfig:
     response: ResponseConfig
     messages: MessageConfig
     debug: DebugConfig
+    signs: SignsConfig
