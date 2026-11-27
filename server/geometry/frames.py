@@ -70,7 +70,7 @@ def bearing_of(xy, origin=(0.0, 0.0)) -> float:
     return math.atan2(d[1], d[0])
 
 
-# ---- the conversion at the simulator boundary (reference and test vectors) ------------------------------------------
+# the conversion at the simulator boundary (reference and test vectors)
 def unity_to_processor(position_unity, euler_deg_unity) -> Pose:
     """A Unity pose to the processor convention, before it is made relative to the start pose.
 

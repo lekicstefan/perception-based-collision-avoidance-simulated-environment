@@ -1,6 +1,11 @@
 {
   "schema": 1,
   "name": "default",
+
+  "input": {
+    "maxRangeM": 70
+  },
+
   "ground": {
     "noiseTolM": 0.06,
     "slopeErrorDeg": 4.0,
@@ -19,10 +24,12 @@
     "rowOutlierM": 0.25,
     "footSlopeDeg": 60
   },
+
   "building": {
     "lineTolM": 0.3,
-    "lineMinPoints": 3,
+    "lineMinPoints": 2,
     "linkGapM": 1.0,
+    "bridgeGapM": 5.0,
     "flatTolM": 0.3,
     "minAreaM2": 20.0,
     "cornerAngleTolDeg": 15.0,
@@ -38,9 +45,91 @@
     "mergeAngleDeg": 1.0,
     "minCells": 3
   },
+
+  "clustering": {
+    "betaDeg": 10,
+    "gapCapM": 1.5,
+    "gapPitchFactor": 3.0,
+    "minExtentM": 0.3,
+    "mergeMarginM": 0.3,
+    "weakBetaDeg": 4,
+    "collinearTolM": 0.15,
+    "bridgeColumns": 20
+  },
+
+  "signs": {
+    "enabled": true,
+    "modelPath": "models/signs/signs.pt",
+    "asynchronous": true,
+    "maxSideOffsetM": 0.5,
+    "clearanceM": 1.0,
+    "stopHoldS": 2.0,
+    "maxRangeM": 45,
+    "maxClusters": 30,
+    "zLowM": 0.5,
+    "zHighM": 3.5,
+    "minProbability": 0.90,
+    "linkProbability": 0.50,
+    "confirmFrames": 3,
+    "overlapFraction": 0.5,
+    "linkRadiusM": 2.0,
+    "forgetS": 2.0
+  },
+
+  "tracking": {
+    "accelSigmaMps2": 2.0,
+    "sigmaBothEdgesM": 0.15,
+    "sigmaOneEdgeM": 0.4,
+    "sigmaNoEdgeM": 0.3,
+    "noEdgeAcrossFraction": 0.3,
+    "sigmaPerRangeM": 0.01,
+    "initialSpeedSigmaMps": 5.0,
+    "edgeSeeThroughM": 0.5,
+    "edgeRealFraction": 0.7,
+    "gateChi2": 16.0,
+    "attachMarginM": 0.3,
+    "attachFraction": 0.8,
+    "minExtentM": 0.5,
+    "confirmHits": 3,
+    "maxMisses": 8,
+    "maxMissesTentative": 2,
+    "staticMaxSpeedMps": 0.5,
+    "staticMaxSigmaMps": 0.5,
+    "staticConfirmFrames": 10,
+    "mergeFrames": 3,
+    "mergeSpeedMps": 1.0
+  },
+
+  "prediction": {
+    "horizonS": 4.0,
+    "maxSpeedSigmaMps": 1.0,
+    "minSpeedSigmas": 2.0,
+    "minSpeedMps": 0.3,
+    "speedSigmaFactor": 1.0
+  },
+
+  "collision": {
+    "carFrontM": 3.61,
+    "carRearM": 0.99,
+    "carHalfWidthM": 1.085,
+    "marginM": 0.0
+  },
+
+  "response": {
+    "clearanceM": 0.1,
+    "framesPerContactS": 4.0,
+    "minFrames": 2,
+    "ignoreNewWithinS": 0.0,
+    "inactiveFrames": 5,
+    "removeFrames": 30,
+    "staticMinSpeedMps": 5.56,
+    "staticObjectMps": 0.3
+  },
+
   "messages": {
     "minBrake": 1.0
   },
+
   "debug": {
     "keepEvery": 1,
     "keepMax": 1200

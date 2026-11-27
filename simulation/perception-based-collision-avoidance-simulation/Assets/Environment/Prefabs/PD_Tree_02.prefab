@@ -100,6 +100,7 @@ GameObject:
   m_Component:
   - component: {fileID: 940983697768256563}
   - component: {fileID: 4100737013321013518}
+  - component: {fileID: 5269520924851559955}
   - component: {fileID: 3597330178913114686}
   m_Layer: 7
   m_Name: PD_Tree_02
@@ -148,6 +149,29 @@ CapsuleCollider:
   m_Height: 1.9915131
   m_Direction: 1
   m_Center: {x: 0, y: 0.99575657, z: 0}
+--- !u!136 &5269520924851559955
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2289076762520338410}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.8
+  m_Height: 3.2
+  m_Direction: 1
+  m_Center: {x: 0, y: 2.8, z: 0}
 --- !u!114 &3597330178913114686
 MonoBehaviour:
   m_ObjectHideFlags: 0

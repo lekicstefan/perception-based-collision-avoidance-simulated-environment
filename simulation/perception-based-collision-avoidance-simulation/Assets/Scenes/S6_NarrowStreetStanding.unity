@@ -741,8 +741,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.17, y: 1.5, z: 4.6}
-  m_Center: {x: 0, y: 1.08, z: 1.31}
+  m_Size: {x: 2.17, y: 1.8, z: 4.6}
+  m_Center: {x: 0, y: 0.93, z: 1.31}
 --- !u!114 &176234559
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3756,9 +3756,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CommandExecutor
   vehicle: {fileID: 1128943756}
   driver: {fileID: 1128943761}
-  capGain: 1
-  enforceExpiry: 1
-  logCommands: 0
 --- !u!4 &935829885
 Transform:
   m_ObjectHideFlags: 0
@@ -4690,7 +4687,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 27275480846127874, guid: 954e70716739c0049a5e55f29889cbbf, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 108.05079
+      value: 108.64
       objectReference: {fileID: 0}
     - target: {fileID: 27275480846127874, guid: 954e70716739c0049a5e55f29889cbbf, type: 3}
       propertyPath: m_LocalRotation.w
@@ -5004,6 +5001,7 @@ MonoBehaviour:
   maxLateralAccel: 3
   comfortDecel: 2
   comfortAccel: 1.5
+  accelRise: 2
   speedGain: 1
   driverMaxBrake: 3
   lookaheadMin: 2

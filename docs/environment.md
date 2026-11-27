@@ -18,9 +18,9 @@
 |---|---|
 | Python version | 3.13.7 |
 | Virtual environment | `.venv/` |
-| Dependency lock file | `server/requirements.txt` (server runtime) and `testing/requirements.txt` (development environment, superset of the first) |
+| Dependency lock file | `server/requirements.txt` (server runtime) |
 
-Core libraries: numpy, scipy, opencv-python, pyzmq, numba, pytest, pandas, pyarrow, matplotlib.
+Core libraries: numpy, scipy, opencv-python, pyzmq, pytest, pandas, pyarrow, matplotlib.
 
 ## Tools
 

@@ -5,8 +5,8 @@
   "frameRateHz": 10.0,
   "camera": {
     "enabled": true,
-    "width": 640,
-    "height": 360,
+    "width": 1280,
+    "height": 720,
     "horizontalFovDeg": 90.0,
     "mount": { "x": 1.8, "y": 0.0, "z": 1.3, "yawDeg": 0.0, "pitchDeg": 0.0, "rollDeg": 0.0 },
     "format": "jpeg",

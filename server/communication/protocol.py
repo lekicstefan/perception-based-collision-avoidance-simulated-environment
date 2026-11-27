@@ -7,7 +7,7 @@ from enum import IntEnum
 
 import numpy as np
 
-VERSION = 1
+VERSION = 2
 MAGIC_SENSOR = b"AVPS"    # Unity to Python
 MAGIC_COMMAND = b"AVPC"   # Python to Unity
 
@@ -17,7 +17,9 @@ PORT_SESSION, PORT_COMMAND, PORT_BUNDLE, PORT_ORACLE = 5555, 5556, 5557, 5560
 HEADER = struct.Struct("<4sHBBIId6d3fI")
 COMMAND_HEADER = struct.Struct("<4sHBBI")
 # data_timestamp, has message, 3 reserved, object id, stop position
-COMMAND_PAYLOAD = struct.Struct("<dB3xId")
+COMMAND_PAYLOAD = struct.Struct("<dB3xId")          # the stop message
+SIGN_BLOCK = struct.Struct("<BBxxIdff")               # the sign message: has, kind, 2 reserved, sign id, position, target speed, hold
+COMMAND_SIZE = COMMAND_PAYLOAD.size + SIGN_BLOCK.size
 BUNDLE_TIMING = struct.Struct("<IB3xqqqd")    # frame id, flags, capture ns, built ns, sent ns, odometer (m)
 LIDAR_PREFIX = struct.Struct("<HH")           # rows, cols
 CAMERA_PREFIX = struct.Struct("<HHB3x")       # width, height, format, 3 reserved bytes
@@ -25,7 +27,7 @@ ORACLE_COUNT = struct.Struct("<I")
 ORACLE_DTYPE = np.dtype([("id", "<i4"), ("x", "<f8"), ("y", "<f8"), ("z", "<f8"), ("yaw", "<f8"),
                          ("vx", "<f8"), ("vy", "<f8"), ("length", "<f4"), ("width", "<f4"), ("height", "<f4")])
 
-assert HEADER.size == 88 and COMMAND_HEADER.size == 12 and COMMAND_PAYLOAD.size == 24 and BUNDLE_TIMING.size == 40
+assert HEADER.size == 88 and COMMAND_HEADER.size == 12 and COMMAND_PAYLOAD.size == 24 and SIGN_BLOCK.size == 24 and BUNDLE_TIMING.size == 40
 assert LIDAR_PREFIX.size == 4 and CAMERA_PREFIX.size == 8 and ORACLE_DTYPE.itemsize == 64
 
 HAS_LIDAR, HAS_CAMERA = 1, 2
@@ -104,12 +106,27 @@ class StopMessage:
     stop: float          # odometer reading (m) the car must stand still before
 
 
+class SignKind(IntEnum):
+    SPEED_LIMIT = 1
+    STOP = 2
+
+
+@dataclass(frozen=True)
+class SignMessage:
+    sign_id: int
+    kind: SignKind
+    position: float      # odometer reading (m) of the rear axle where the reaction must be complete: speed reached / standing still
+    target_speed: float  # m/s; 0 for a stop sign
+    hold: float          # s to stay stopped after standing still (stop sign only)
+
+
 @dataclass(frozen=True)
 class Command:
     data_timestamp: float                # capture time of the data it is based on (the bundle header's t); a newer command replaces an older one
     message: StopMessage | None = None   # None: nothing threatens the car
+    sign: SignMessage | None = None      # None: no sign to react to (a running reaction in the car is not cancelled by this)
 
-# ---------------------------------------------------------------- Unity to Python: parsing
+# Unity to Python: parsing
 
 def parse_header(msg) -> Header:
     if len(msg) < HEADER.size:
@@ -203,7 +220,7 @@ def parse_oracle(msg) -> tuple[Header, np.ndarray]:
         raise ProtocolError(f"ORACLE payload {h.payload_length} bytes does not fit {n} objects")
     return h, np.frombuffer(msg, dtype=ORACLE_DTYPE, count=n, offset=HEADER.size + ORACLE_COUNT.size)
 
-# ------------------------------------------------------------ Python to Unity: building and parsing
+# Python to Unity: building and parsing
 
 def json_payload(obj: dict) -> bytes:
     return json.dumps(obj, separators=(",", ":")).encode("utf-8")
@@ -216,7 +233,10 @@ def build_ready(run_dir: str | None = None) -> bytes:
 
 def build_command(c: Command) -> bytes:
     m = c.message
+    g = c.sign
     payload = COMMAND_PAYLOAD.pack(c.data_timestamp, 1 if m else 0, m.object_id if m else 0, m.stop if m else 0.0)
+    payload += SIGN_BLOCK.pack(1 if g else 0, int(g.kind) if g else 0, g.sign_id if g else 0, g.position if g else 0.0,
+                               g.target_speed if g else 0.0, g.hold if g else 0.0)
     return COMMAND_HEADER.pack(MAGIC_COMMAND, VERSION, int(CmdType.COMMAND), 0, len(payload)) + payload
 
 
@@ -248,10 +268,12 @@ def parse_command_message(msg) -> tuple[CmdType, object]:
         except (UnicodeDecodeError, json.JSONDecodeError) as e:
             raise ProtocolError(f"bad JSON payload: {e}") from None
     if ctype == CmdType.COMMAND:
-        if plen != COMMAND_PAYLOAD.size:
+        if plen != COMMAND_SIZE:
             raise ProtocolError("COMMAND payload has the wrong size")
         ts, has, oid, stop = COMMAND_PAYLOAD.unpack_from(msg, COMMAND_HEADER.size)
-        return ctype, Command(ts, StopMessage(oid, stop) if has else None)
+        hs, kind, sid, pos, tv, hold = SIGN_BLOCK.unpack_from(msg, COMMAND_HEADER.size + COMMAND_PAYLOAD.size)
+        return ctype, Command(ts, StopMessage(oid, stop) if has else None,
+                              SignMessage(sid, SignKind(kind), pos, tv, hold) if hs else None)
     try:
         return ctype, json.loads(bytes(memoryview(msg)[COMMAND_HEADER.size:]).decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:

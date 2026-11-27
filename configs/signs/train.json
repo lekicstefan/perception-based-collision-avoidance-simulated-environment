@@ -1,0 +1,18 @@
+{
+  "textureDir": "signs_data/own",
+  "backgroundDir": "signs_data/background",
+  "outputDir": "models/signs",
+  "inputPx": 64,
+  "signCachePx": 40,
+  "minSignPx": 8,
+  "maxSignPx": 30,
+  "backgroundShare": 0.5,
+  "validationShare": 0.15,
+  "epochs": 20,
+  "samplesPerEpoch": 12000,
+  "validationSamples": 4000,
+  "batchSize": 128,
+  "learningRate": 0.002,
+  "weightDecay": 0.0001,
+  "seed": 1
+}

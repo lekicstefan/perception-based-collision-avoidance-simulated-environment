@@ -44,8 +44,8 @@ public class PostProcessingConfig
 public class CameraConfig
 {
     public bool enabled = true;
-    public int width = 640;
-    public int height = 360;
+    public int width = 1280;
+    public int height = 720;
     public float horizontalFovDeg = 90f;
     public Mount mount = new Mount { x = 1.8f, y = 0f, z = 1.3f };
     public string format = "jpeg";       // "jpeg" or "raw"
